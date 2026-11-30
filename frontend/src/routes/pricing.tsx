@@ -38,7 +38,7 @@ const policyPacks = [
 
 function PricingPage() {
   return (
-    <main className="min-h-screen bg-background text-foreground">
+    <main className="bg-background text-foreground">
       <header className="border-b border-border bg-card/80">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
           <div className="flex items-center gap-5"><Link to="/" className="flex items-center gap-2 font-display text-lg font-bold"><img src="/brand-mark.svg" alt="" className="size-8" />Clear<span className="-ml-2 text-primary">Data</span></Link><Link to="/account" className="text-sm text-primary hover:underline">Account</Link><Link to="/privacy" className="text-sm text-primary hover:underline">Privacy notice</Link></div>

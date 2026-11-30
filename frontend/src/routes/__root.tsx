@@ -12,6 +12,7 @@ import { type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { getUserErrorMessage } from "@frontend/lib/errors";
+import { SiteFooter } from "@frontend/components/SiteFooter";
 
 
 function NotFoundComponent() {
@@ -108,8 +109,9 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body>
-        {children}
+      <body className="flex min-h-dvh flex-col">
+        <div className="flex-1">{children}</div>
+        <SiteFooter />
         <Scripts />
       </body>
     </html>

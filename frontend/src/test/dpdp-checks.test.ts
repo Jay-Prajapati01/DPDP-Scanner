@@ -31,6 +31,16 @@ describe("DPDP checks", () => {
     const p = page({ signals: { trackers: ["Meta Pixel"], gatedTrackers: [], cmps: [], htmlLang: "en", hreflangs: [], indianLanguages: [] } });
     expect(get(runChecks(target, [p], null), "trackers-preconsent").status).toBe("fail");
   });
+  it("does not use the homepage language to claim the privacy notice is readable", () => {
+    const r = runChecks(target, [page({ signals: { trackers: [], gatedTrackers: [], cmps: [], htmlLang: "en", hreflangs: [], indianLanguages: [] } })], null);
+    expect(get(r, "language").status).toBe("na");
+  });
+  it("does not infer child targeting or SDF designation from AI context", () => {
+    const context = { purpose: "test", sector: "test", vision: "test", personalDataObserved: [], targetsChildren: true, likelySignificantDataFiduciary: true, reasoning: "model guess" };
+    const r = runChecks(target, [page({})], context);
+    expect(get(r, "children").status).toBe("na");
+    expect(r.some((item) => item.id === "sdf")).toBe(false);
+  });
   it("scores as weighted pass/partial ratio excluding N/A", () => {
     const s = summarize([
       { id: "a", title: "", reference: "", category: "", weight: 10, status: "pass", criteria: "", evidence: [], remediation: "", maxPenaltyCr: 50 },
@@ -38,7 +48,7 @@ describe("DPDP checks", () => {
       { id: "c", title: "", reference: "", category: "", weight: 10, status: "na", criteria: "", evidence: [], remediation: "", maxPenaltyCr: 200 },
     ]);
     expect(s.score).toBe(75);
-    expect(s.exposureCr).toBe(250);
+    expect(s.exposureCr).toBe(0);
   });
   it("rejects malformed and private URLs", () => {
     expect(() => normalizeUrl("not a url")).toThrow();

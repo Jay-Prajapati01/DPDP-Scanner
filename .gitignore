@@ -48,3 +48,6 @@ logs/
 *.njsproj
 *.sln
 *.sw?
+
+# Supabase CLI local project state
+supabase/.temp/

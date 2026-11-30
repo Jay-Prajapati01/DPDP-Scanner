@@ -5,6 +5,7 @@ import type { PageFindings, PageKind, PageSignals, ScannedPage, SiteContext, Tar
 import { explainBackendError } from "./public-error";
 
 export class UserFacingError extends Error {}
+export class TemporaryScanError extends UserFacingError {}
 
 export function providerError(status: number, detail: string, retryAfter: string | null): string {
   const retry = retryAfter && /^\d+$/.test(retryAfter) ? ` Try again in ${retryAfter} seconds.` : " Wait for other requests to finish, then try again.";
@@ -25,12 +26,17 @@ async function request(base: string, path: string, key: string, body: unknown) {
   if (u.protocol !== "https:" || u.username || u.password || !/^[a-z0-9.-]+$/i.test(u.hostname) || /^[0-9.]+$/.test(u.hostname) || /(^localhost$|\.(local|internal|test)$)/i.test(u.hostname)) throw new UserFacingError("Provider URL must be a public HTTPS address.");
   const providerDns = await dnsLookup(u.hostname);
   if (!providerDns.ok || providerDns.ips.some(isPrivateIp)) throw new UserFacingError("Provider URL must resolve only to public network addresses.");
-  const res = await fetch(`${base.replace(/\/$/, "")}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000), redirect: "error" });
+  const res = await fetch(`${base.replace(/\/$/, "")}${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(90000), redirect: "error" }).catch(() => {
+    throw new TemporaryScanError("The server could not reach the provider or the request timed out. Check the provider status and try again.");
+  });
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 5000);
     const service = path === "/chat/completions" ? "AI provider" : "Scraping provider";
     const operation = path === "/tools/scan" || path === "/map" ? "page discovery" : path === "/chat/completions" ? "AI analysis" : "page scraping";
-    throw new UserFacingError(`${service} (${u.hostname}), ${operation}: ${providerError(res.status, detail, res.headers.get("retry-after"))}`);
+    const message = `${service} (${u.hostname}), ${operation}: ${providerError(res.status, detail, res.headers.get("retry-after"))}`;
+    const temporary = res.status >= 500 || res.status === 408 || (res.status === 429 && !/credit|quota|exhaust|balance/i.test(detail));
+    if (temporary) throw new TemporaryScanError(message);
+    throw new UserFacingError(message);
   }
   return res.json();
 }
@@ -123,8 +129,8 @@ export async function validateTarget(raw: string): Promise<TargetInfo> {
     catch (e) { if (e instanceof UserFacingError) throw e; result = null; }
   }
   const res = result?.response ?? null;
-  if (!res) throw new UserFacingError(`“${u.hostname}” exists but is unreachable — the server did not respond. Please enter a working website URL.`);
-  if (res.status >= 500) throw new UserFacingError(`“${u.hostname}” is broken right now (server error ${res.status}). Please try again later or enter another URL.`);
+  if (!res) throw new TemporaryScanError(`“${u.hostname}” did not respond. Try again when the website is reachable.`);
+  if (res.status >= 500) throw new TemporaryScanError(`“${u.hostname}” returned HTTP ${res.status}. Try again when the website is working.`);
   if (res.status === 404 || res.status === 410) throw new UserFacingError(`That page was not found (error ${res.status}). Please enter a valid URL.`);
   if (res.status >= 400) throw new UserFacingError(`The website returned HTTP ${res.status}, so its content could not be validated. It may require access or block automated requests.`);
   const body = res.status < 400 ? (await res.text()).slice(0, 200_000) : "";
@@ -159,16 +165,49 @@ export function classify(url: string, origin: string): PageKind {
   return "other";
 }
 
+export function extractPageLinks(html: string, baseUrl: string): string[] {
+  const $ = cheerio.load(html);
+  const links = new Set<string>();
+  $("a[href], link[rel='sitemap'][href]").each((_, node) => {
+    const href = $(node).attr("href");
+    if (!href) return;
+    try {
+      const url = new URL(href, baseUrl);
+      url.hash = "";
+      if (["http:", "https:"].includes(url.protocol)) links.add(url.toString());
+    } catch { /* ignore malformed and non-URL links */ }
+  });
+  return [...links];
+}
+
 export async function discoverPages(target: TargetInfo, maxPages: number, providers: ProviderSettings) {
   let links: string[] = [];
-  if (providers.scraper === "crawl4ai") {
-    const r = await request(providers.scraperBase, "/tools/scan", providers.scraperKey, { domain: target.hostname, max_urls: 300 }) as { rows?: { url: string }[] };
-    links = (r.rows ?? []).map((l) => l.url);
-  } else {
-    const r = await request(providers.scraperBase, "/map", providers.scraperKey, { url: target.origin, limit: 300, includeSubdomains: false }) as { links?: ({url: string} | string)[] };
-    links = (r.links ?? []).map((l) => typeof l === "string" ? l : l.url);
+  try {
+    if (providers.scraper === "crawl4ai") {
+      const r = await request(providers.scraperBase, "/tools/scan", providers.scraperKey, { domain: target.hostname, max_urls: 300 }) as { rows?: { url: string }[] };
+      links = (r.rows ?? []).map((l) => l.url);
+    } else {
+      const r = await request(providers.scraperBase, "/map", providers.scraperKey, { url: target.origin, limit: 300, includeSubdomains: false }) as { links?: ({url: string} | string)[] };
+      links = (r.links ?? []).map((l) => typeof l === "string" ? l : l.url);
+    }
+  } catch {
+    // A crawler map outage should not prevent checking the same-site links we can read from the homepage.
   }
-  const sameSite = links.filter((l) => { try { return new URL(l).hostname.replace(/^www\./, "") === target.hostname.replace(/^www\./, ""); } catch { return false; } });
+
+  // Use the site's own server-rendered links as a fallback and as a cross-check. This matters for
+  // small apps, localhost previews and tunnels where a third-party crawler map can return zero URLs.
+  try {
+    const { response } = await fetchPublicPage(new URL(target.finalUrl));
+    const contentType = response.headers.get("content-type") ?? "";
+    if (response.ok && /text\/html/i.test(contentType)) {
+      const html = (await response.text()).slice(0, 2_000_000);
+      links.push(...extractPageLinks(html, target.finalUrl));
+    }
+  } catch {
+    // URL validation already succeeded; keep any provider-discovered results if this extra request fails.
+  }
+
+  const sameSite = [...new Set(links)].filter((l) => { try { const url = new URL(l); return ["http:", "https:"].includes(url.protocol) && url.hostname.replace(/^www\./, "") === target.hostname.replace(/^www\./, ""); } catch { return false; } });
   const priority: PageKind[] = ["privacy", "cookie", "grievance", "terms", "signup", "contact", "about", "other"];
   const chosen = new Map<string, PageKind>([[target.finalUrl, "home"]]);
   for (const kind of priority) {
@@ -247,7 +286,7 @@ function htmlFindings(html: string, url: string): PageFindings {
   $("a").each((_, a) => { const text = $(a).text().trim(); const href = $(a).attr("href"); if (href && text.length < 80 && /privacy|data protection|cookie policy|grievance/i.test(text)) { try { privacyLinks.push({ text, href: new URL(href, url).href }); } catch {} } });
   return { checkboxes: [], forms: [], banner: null, privacyLinks: privacyLinks.slice(0, 6) };
 }
-export async function scanPage(url: string, kind: PageKind, providers: ProviderSettings): Promise<ScannedPage> {
+export async function scanPage(url: string, kind: PageKind, providers: ProviderSettings, retryTemporaryErrors = false): Promise<ScannedPage> {
   try {
     let html = "", markdown = "", title = url, statusCode = 200;
     if (providers.scraper === "crawl4ai") {
@@ -270,6 +309,7 @@ export async function scanPage(url: string, kind: PageKind, providers: ProviderS
     title = cheerio.load(html)("title").first().text().trim() || title;
     return { url, kind, title, statusCode, screenshot: null, markdown: markdown.slice(0, 60000), findings: htmlFindings(html, url), signals: extractSignals(html), visualUnavailable: true };
   } catch (e) {
+    if (retryTemporaryErrors && e instanceof TemporaryScanError) throw e;
     return { url, kind, title: url, statusCode: 0, screenshot: null, markdown: "", findings: EMPTY_FINDINGS, signals: { trackers: [], gatedTrackers: [], cmps: [], htmlLang: "", hreflangs: [], indianLanguages: [] }, error: e instanceof UserFacingError ? e.message : explainBackendError(e, "This page could not be scanned. Check the provider settings and try again.") };
   }
 }
@@ -278,12 +318,21 @@ export async function scanPage(url: string, kind: PageKind, providers: ProviderS
 export async function analyzeSite(hostname: string, pages: { url: string; kind: string; title: string; text: string }[], providers: ProviderSettings): Promise<SiteContext | null> {
   if (!providers.aiKey || !providers.aiModel) return null;
   const corpus = pages.map((p) => `### ${p.kind} — ${p.url}\nTitle: ${p.title}\n${p.text.slice(0,5000)}`).join("\n\n").slice(0, 30000);
-  const prompt = `Analyze this website for India's DPDP Act using only supplied facts. Return a JSON object with purpose, sector, vision, personalDataObserved (array of strings), targetsChildren (boolean), likelySignificantDataFiduciary (boolean), reasoning, and checklist (array of objects with area, requirement, reference, appliesBecause, solution, priority: high/medium/low). Give 18 to 30 practical tailored items addressing notice, consent and withdrawal, legitimate uses, security, breach notifications, retention and erasure, grievance contacts, rights, cross-border transfers, processors, children and significant data fiduciaries where relevant. Cite the applicable DPDP Act sections and Rules. Website: ${hostname}\n${corpus}`;
+  const prompt = `Describe this website using only the supplied page evidence. Return JSON with purpose, sector, vision, personalDataObserved (array of short strings), and reasoning. Do not assess legal compliance, infer whether the audience is children, invent facts, assign Significant Data Fiduciary status, or create legal citations. SDF status is a government determination and cannot be inferred from a website. Website: ${hostname}\n${corpus}`;
   try {
     const r = await request(providers.aiBase, "/chat/completions", providers.aiKey, { model: providers.aiModel, messages: [{ role: "system", content: "Return only valid JSON. Be factual and do not invent evidence." }, { role: "user", content: prompt }], response_format: { type: "json_object" } }) as { choices?: { message?: { content?: string } }[] };
     const parsed = JSON.parse(r.choices?.[0]?.message?.content ?? "null");
-    if (!parsed || typeof parsed.purpose !== "string" || !Array.isArray(parsed.personalDataObserved) || !Array.isArray(parsed.checklist)) return null;
-    return parsed as SiteContext;
+    if (!parsed || typeof parsed.purpose !== "string" || !Array.isArray(parsed.personalDataObserved)) return null;
+    return {
+      purpose: parsed.purpose,
+      sector: typeof parsed.sector === "string" ? parsed.sector : "Not determined from scanned pages",
+      vision: typeof parsed.vision === "string" ? parsed.vision : "Not determined from scanned pages",
+      personalDataObserved: parsed.personalDataObserved.filter((item: unknown): item is string => typeof item === "string").slice(0, 20),
+      targetsChildren: false,
+      likelySignificantDataFiduciary: false,
+      reasoning: typeof parsed.reasoning === "string" ? parsed.reasoning : "Description inferred from publicly scanned page content.",
+      checklist: [],
+    };
   } catch (e) {
     if (e instanceof UserFacingError) throw e;
     throw new UserFacingError(explainBackendError(e, "The AI provider returned an invalid or unreadable response. Check the model and provider settings."));

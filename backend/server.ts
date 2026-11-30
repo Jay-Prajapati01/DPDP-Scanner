@@ -43,6 +43,9 @@ function applyResponseSafeguards(response: Response): Response {
   headers.set("Referrer-Policy", "no-referrer");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   headers.set("Cache-Control", "no-store");
+  // HSTS is safe to send on HTTP (browsers ignore it there) and protects HTTPS origins.
+  // Do not use includeSubDomains because the same code may be served through a shared tunnel domain.
+  headers.set("Strict-Transport-Security", "max-age=31536000");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -62,6 +65,9 @@ export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
       const handler = await getServerEntry();
+      void import("./lib/scan.service.server").then(({ startScanRecovery }) => startScanRecovery()).catch(() => {
+        console.error("[ClearData] Scan recovery could not start.");
+      });
       const response = await handler.fetch(request, env, ctx);
       return applyResponseSafeguards(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {

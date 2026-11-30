@@ -1,40 +1,53 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { createScanJobFn, getScanJobFn } from "@backend/lib/scan.functions";
-import type { ProviderSettings } from "@backend/lib/providers";
+import { createScanJobFn, getScanJobFn, latestScanFn, resumeScanFn } from "@backend/lib/scan.functions";
 import type { CheckResult, PageKind, ScannedPage, ScoreSummary, SiteContext, TargetInfo } from "@backend/lib/dpdp/types";
 import { getUserErrorMessage } from "@frontend/lib/errors";
 
 export type Phase = "idle" | "validating" | "discovering" | "scanning" | "analyzing" | "done" | "error";
 export interface LogLine { at: number; text: string; tone: "info" | "ok" | "warn" | "err" }
 
-const activeJobKey = "dpdp.active-scan-job";
-type ScanJob = {
+export type ScanSnapshot = {
   id: string; phase: Exclude<Phase, "idle">; error: string | null; target: TargetInfo | null;
   queue: { url: string; kind: PageKind }[]; current: string | null; pages: ScannedPage[];
   ctx: SiteContext | null; checks: CheckResult[]; summary: ScoreSummary | null;
-  log: LogLine[]; discovered: number;
+  updatedAt: number;
+  log: LogLine[]; discovered: number; pagesProcessed: number; canResume: boolean; waitingForWorker: boolean;
 };
 
-export function useScan() {
+export function useScan(initialSnapshot: ScanSnapshot | null, retryInitialLoad: boolean, reportId?: string) {
   const createJob = useServerFn(createScanJobFn);
   const getJob = useServerFn(getScanJobFn);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [error, setError] = useState<string | null>(null);
-  const [persistenceWarning, setPersistenceWarning] = useState("");
-  const [target, setTarget] = useState<TargetInfo | null>(null);
-  const [queue, setQueue] = useState<{ url: string; kind: PageKind }[]>([]);
-  const [current, setCurrent] = useState<string | null>(null);
-  const [pages, setPages] = useState<ScannedPage[]>([]);
-  const [ctx, setCtx] = useState<SiteContext | null>(null);
-  const [checks, setChecks] = useState<CheckResult[]>([]);
-  const [summary, setSummary] = useState<ScoreSummary | null>(null);
-  const [log, setLog] = useState<LogLine[]>([]);
-  const [discovered, setDiscovered] = useState(0);
+  const resumeJob = useServerFn(resumeScanFn);
+  const getLatest = useServerFn(latestScanFn);
+  const [snapshotId, setSnapshotId] = useState(initialSnapshot?.id);
+  const checkpointAt = useRef(initialSnapshot?.updatedAt ?? 0);
+  const [canResume, setCanResume] = useState(initialSnapshot?.canResume ?? false);
+  const [resuming, setResuming] = useState(false);
+  const [connectionMessage, setConnectionMessage] = useState("");
+  const [waitingForWorker, setWaitingForWorker] = useState(initialSnapshot?.waitingForWorker ?? false);
+  const [pagesProcessed, setPagesProcessed] = useState(initialSnapshot?.pagesProcessed ?? 0);
+  const [phase, setPhase] = useState<Phase>(initialSnapshot?.phase ?? "idle");
+  const [error, setError] = useState<string | null>(initialSnapshot?.error ?? null);
+  const [target, setTarget] = useState<TargetInfo | null>(initialSnapshot?.target ?? null);
+  const [queue, setQueue] = useState<{ url: string; kind: PageKind }[]>(initialSnapshot?.queue ?? []);
+  const [current, setCurrent] = useState<string | null>(initialSnapshot?.current ?? null);
+  const [pages, setPages] = useState<ScannedPage[]>(initialSnapshot?.pages ?? []);
+  const [ctx, setCtx] = useState<SiteContext | null>(initialSnapshot?.ctx ?? null);
+  const [checks, setChecks] = useState<CheckResult[]>(initialSnapshot?.checks ?? []);
+  const [summary, setSummary] = useState<ScoreSummary | null>(initialSnapshot?.summary ?? null);
+  const [log, setLog] = useState<LogLine[]>(initialSnapshot?.log ?? []);
+  const [discovered, setDiscovered] = useState(initialSnapshot?.discovered ?? 0);
   const pollId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const applySnapshot = useCallback((job: ScanJob) => {
+  const applySnapshot = useCallback((job: ScanSnapshot) => {
+    setSnapshotId(job.id);
+    checkpointAt.current = job.updatedAt;
+    setCanResume(job.canResume);
+    setPagesProcessed(job.pagesProcessed);
+    setWaitingForWorker(job.waitingForWorker);
+    setConnectionMessage("");
     setPhase(job.phase);
     setError(job.error);
     setTarget(job.target);
@@ -48,83 +61,125 @@ export function useScan() {
     setDiscovered(job.discovered);
   }, []);
 
-  const attach = useCallback((jobId: string) => {
+  const attach = useCallback((jobId?: string, pendingUrl?: string, resumeCheckpoint?: number, onSaved?: (id: string) => void) => {
+    if (timer.current) clearTimeout(timer.current);
     const requestId = ++pollId.current;
-    const attachedAt = Date.now();
-    let transientFailures = 0;
     const poll = async () => {
       try {
-        const response = await getJob({ data: { jobId } });
+        const signal = AbortSignal.timeout(15_000);
+        const response = jobId && pendingUrl
+          ? await createJob({ data: { jobId, url: pendingUrl, dataFlowAcknowledged: true }, signal })
+          : jobId && resumeCheckpoint !== undefined ? await resumeJob({ data: { jobId, checkpointAt: resumeCheckpoint }, signal })
+          : jobId ? await getJob({ data: { jobId }, signal }) : await getLatest({ signal });
         if (requestId !== pollId.current) return;
         if (!response.ok) {
-          if (response.error.includes("no longer available") && Date.now() - attachedAt < 15_000) {
-            setPhase((current) => current === "idle" ? "validating" : current);
-            setError("Reconnecting to the scan session…");
-            timer.current = setTimeout(poll, 1000);
-            return;
-          }
+          if (response.retryable) throw new Error(response.error);
+          setConnectionMessage("");
+          setWaitingForWorker(false);
           setError(response.error);
           setPhase("error");
           setCurrent(null);
           setLog((old) => [...old, { at: Date.now(), text: response.error, tone: "err" }]);
-          try { if (localStorage.getItem(activeJobKey) === jobId) localStorage.removeItem(activeJobKey); } catch { /* the visible error is already set */ }
           return;
         }
-        transientFailures = 0;
-        applySnapshot(response.data as ScanJob);
+        pendingUrl = undefined;
+        resumeCheckpoint = undefined;
+        if (!response.data) {
+          setConnectionMessage("");
+          setPhase("idle");
+          return;
+        }
+        jobId = response.data.id;
+        applySnapshot(response.data);
+        onSaved?.(jobId);
+        onSaved = undefined;
         if (response.data.phase === "done" || response.data.phase === "error") return;
         timer.current = setTimeout(poll, 1000);
-      } catch (cause) {
+      } catch {
         if (requestId !== pollId.current) return;
-        transientFailures += 1;
-        setError(getUserErrorMessage(cause, "The scan is still running, but its progress could not be refreshed. Checking again shortly."));
-        if (transientFailures === 1) setLog((old) => [...old, { at: Date.now(), text: "Lost the connection while checking scan progress; retrying automatically.", tone: "warn" }]);
+        setConnectionMessage("Connection to ClearData was interrupted. Keep this page open to reconnect automatically and load your saved progress.");
         timer.current = setTimeout(poll, 2500);
       }
     };
     void poll();
-  }, [applySnapshot, getJob]);
+  }, [applySnapshot, createJob, getJob, getLatest, resumeJob]);
+
+  const open = useCallback(async (jobId: string) => {
+    try {
+      const response = await getJob({ data: { jobId } });
+      if (!response.ok) throw new Error(response.error);
+      applySnapshot(response.data as ScanSnapshot);
+      if (!["done", "error"].includes(response.data.phase)) attach(jobId);
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (cause) {
+      setError(getUserErrorMessage(cause, "This saved report could not be opened from Supabase."));
+      setPhase("error");
+    }
+  }, [applySnapshot, attach, getJob]);
 
   useEffect(() => {
-    let jobId: string | null = null;
-    try { jobId = localStorage.getItem(activeJobKey); }
-    catch { setPersistenceWarning("This browser blocked scan-session storage. A scan can keep running while this tab stays open, but refresh recovery may not work."); }
-    if (jobId) {
-      setPhase("validating");
-      setLog([{ at: Date.now(), text: "Reconnecting to your scan…", tone: "info" }]);
-      attach(jobId);
+    if (initialSnapshot) {
+      applySnapshot(initialSnapshot);
+      if (!["done", "error"].includes(initialSnapshot.phase)) attach(initialSnapshot.id);
+    } else if (retryInitialLoad) {
+      setConnectionMessage("Loading saved scan progress. ClearData will retry automatically if the connection drops.");
+      attach(reportId);
     }
     return () => {
       pollId.current += 1;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [attach]);
+  }, [applySnapshot, attach, initialSnapshot, reportId, retryInitialLoad]);
 
-  const start = useCallback(async (url: string, providers: ProviderSettings) => {
+  const start = useCallback(async (url: string, onSaved: (id: string) => void) => {
     const jobId = crypto.randomUUID();
+    const requestId = ++pollId.current;
+    if (timer.current) clearTimeout(timer.current);
+    setCanResume(false); setPagesProcessed(0); setConnectionMessage(""); setWaitingForWorker(false);
     setPhase("validating"); setError(null); setTarget(null); setQueue([]); setPages([]); setCtx(null);
     setChecks([]); setSummary(null); setLog([{ at: Date.now(), text: `Validating ${url} — DNS, reachability and parked-domain check`, tone: "info" }]);
-    setCurrent(null); setDiscovered(0); setPersistenceWarning("");
-    try { localStorage.setItem(activeJobKey, jobId); }
-    catch { setPersistenceWarning("This browser blocked scan-session storage. The scan will continue if you navigate within this tab, but a refresh may not reconnect to it."); }
-
+    setCurrent(null); setDiscovered(0);
     try {
-      const response = await createJob({ data: { jobId, url, providers } });
+      const response = await createJob({ data: { jobId, url, dataFlowAcknowledged: true }, signal: AbortSignal.timeout(15_000) });
+      if (requestId !== pollId.current) return;
       if (!response.ok) {
+        if (response.retryable) throw new Error(response.error);
         setError(response.error); setPhase("error");
         setLog((old) => [...old, { at: Date.now(), text: response.error, tone: "err" }]);
-        try { if (localStorage.getItem(activeJobKey) === jobId) localStorage.removeItem(activeJobKey); } catch { /* ignore unavailable storage */ }
         return;
       }
-      applySnapshot(response.data as ScanJob);
+      applySnapshot(response.data as ScanSnapshot);
+      onSaved(jobId);
       if (response.data.phase !== "done" && response.data.phase !== "error") attach(jobId);
-    } catch (cause) {
-      setError(getUserErrorMessage(cause, "Could not start the scan. Check that the ClearData server is running and try again."));
-      setPhase("error");
-      setLog((old) => [...old, { at: Date.now(), text: "Could not confirm that the server started the scan. Reconnecting to check its status…", tone: "warn" }]);
-      attach(jobId);
+    } catch {
+      if (requestId !== pollId.current) return;
+      setConnectionMessage("ClearData could not confirm the scan start. Reconnecting automatically.");
+      attach(jobId, url, undefined, onSaved);
     }
   }, [applySnapshot, attach, createJob]);
 
-  return { phase, error, persistenceWarning, target, queue, current, pages, ctx, checks, summary, log, discovered, start };
+  const resume = async () => {
+    if (!snapshotId || resuming) return;
+    const requestId = ++pollId.current;
+    const resumeCheckpoint = checkpointAt.current;
+    setResuming(true);
+    try {
+      const response = await resumeJob({ data: { jobId: snapshotId, checkpointAt: resumeCheckpoint }, signal: AbortSignal.timeout(15_000) });
+      if (requestId !== pollId.current) return;
+      if (!response.ok) {
+        if (response.retryable) throw new Error(response.error);
+        setError(response.error);
+        return;
+      }
+      applySnapshot(response.data);
+      if (!["done", "error"].includes(response.data.phase)) attach(snapshotId);
+    } catch {
+      if (requestId === pollId.current) {
+        setConnectionMessage("Could not confirm the resume request. ClearData will reconnect and continue the same scan.");
+        attach(snapshotId, undefined, resumeCheckpoint);
+      }
+    } finally { setResuming(false); }
+  };
+
+  return { id: snapshotId ?? "", phase, error, target, queue, current, pages, ctx, checks, summary, log, discovered, start, open, canResume, resuming, resume, connectionMessage, pagesProcessed, waitingForWorker };
 }

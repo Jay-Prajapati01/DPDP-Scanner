@@ -10,8 +10,8 @@ export function Checklist({ items, hostname }: { items: ChecklistItem[]; hostnam
     <section className="mt-10 rounded-xl border border-border bg-card p-5 shadow-elegant">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-xl font-bold">DPDP compliance checklist for {hostname}</h2>
-          <p className="text-sm text-muted-foreground">Tailored to what this site does and the data it handles. Tick items as you implement them.</p>
+          <h2 className="text-xl font-bold">Follow-up actions for {hostname}</h2>
+          <p className="text-sm text-muted-foreground">Generated from the fixed checks and evidence above. A failed detection means the scan did not find evidence; it does not by itself prove a legal breach.</p>
         </div>
         <span className="font-mono text-sm">{count}/{items.length} done</span>
       </div>

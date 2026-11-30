@@ -17,16 +17,16 @@ export function Report({ target, summary, checks, ctx, pagesScanned, discovered 
     <section className="space-y-6">
       <div className="grid gap-4 md:grid-cols-[280px_minmax(0,1fr)]">
         <div className="rounded-xl border border-border bg-card p-6 text-center">
-          <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Compliance score</div>
+          <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Public-evidence score</div>
           <div className={`mt-2 font-display text-7xl font-bold ${tone}`}>{summary.score}</div>
-          <div className="text-sm text-muted-foreground">out of 100 · grade <b className="text-foreground">{summary.grade}</b></div>
+          <div className="text-sm text-muted-foreground">out of 100 · evidence grade <b className="text-foreground">{summary.grade}</b></div>
           <div className="mt-4 grid grid-cols-4 gap-1 font-mono text-xs">
             {(["pass", "partial", "fail", "na"] as const).map((s) => (
               <div key={s} className={`rounded border px-1 py-1.5 ${STATUS[s].cls}`}><div className="text-base font-bold">{summary.counts[s]}</div>{STATUS[s].label}</div>
             ))}
           </div>
           <p className="mt-4 text-left text-xs text-muted-foreground">
-            Score = Σ(weight × credit) ÷ Σ(applicable weights) = {summary.earned} ÷ {summary.possible}. Pass = 1, Partial = 0.5, Fail = 0, N/A excluded.
+            This is a heuristic score of public evidence, not a legal compliance grade or penalty estimate. Score = Σ(weight × credit) ÷ Σ(applicable weights) = {summary.earned} ÷ {summary.possible}. Pass = 1, Partial = 0.5, Fail = 0, N/A excluded.
           </p>
         </div>
         <div className="space-y-4">
@@ -39,20 +39,20 @@ export function Report({ target, summary, checks, ctx, pagesScanned, discovered 
                 {ctx.personalDataObserved.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">{ctx.personalDataObserved.map((d) => <span key={d} className="rounded-full bg-secondary px-2.5 py-0.5 text-xs text-secondary-foreground">{d}</span>)}</div>
                 )}
-                <p className="mt-3 text-xs text-muted-foreground">Children-facing: {ctx.targetsChildren ? "yes" : "no"} · Likely Significant Data Fiduciary: {ctx.likelySignificantDataFiduciary ? "yes" : "no"}</p>
+                <p className="mt-3 text-xs text-muted-foreground">Audience and Significant Data Fiduciary status cannot be determined from this public-page scan. AI summaries and observed-data labels need human verification.</p>
               </>
             ) : <p className="mt-2 text-sm text-muted-foreground">Site purpose analysis was unavailable; all checks below rely on page evidence only.</p>}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-fail/40 bg-fail/5 p-5">
-              <div className="font-mono text-xs uppercase tracking-widest text-fail">Highest penalty exposure</div>
-              <div className="mt-1 font-display text-3xl font-bold">{summary.exposureCr ? `Up to ₹${summary.exposureCr} crore` : "None identified"}</div>
-              <p className="mt-1 text-xs text-muted-foreground">Statutory ceiling per breach from the Schedule to the DPDP Act (max ₹250 cr). Actual penalty is set by the Board under s.33.</p>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Legal scope</div>
+              <p className="mt-2 text-sm">This scan cannot determine whether an operator complied with the Act or estimate a penalty. A regulator assesses legal facts, scope and circumstances.</p>
             </div>
             <div className="rounded-xl border border-border bg-card p-5 text-sm">
               <div className="font-mono text-xs uppercase tracking-widest text-muted-foreground">Scan coverage</div>
               <p className="mt-2"><b>{target.hostname}</b></p>
-              <p className="text-muted-foreground">{pagesScanned} pages scanned · {discovered} URLs discovered · {checks.length} criteria</p>
+              <p className="text-muted-foreground">{pagesScanned} pages scanned · {discovered} internal URLs discovered · {checks.length} criteria</p>
+              {discovered === 0 && <p role="status" className="mt-2 rounded-md border border-warn/40 bg-warn/10 p-2 text-xs">Only the submitted page was found. Treat this result as incomplete until you review the important pages manually.</p>}
             </div>
           </div>
         </div>

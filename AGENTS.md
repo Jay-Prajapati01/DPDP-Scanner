@@ -3,5 +3,5 @@
 - User interface source is in `frontend/`; server and compliance logic is in `backend/`.
 - Route entry points and framework bootstrapping remain in `src/`.
 - Do not claim legal compliance from automated scans alone.
-- Keep provider API keys out of persistent browser storage and browser bundles.
-- Scan history is device-local and expires after 30 days.
+- Keep all application data out of browser storage; account data, provider settings, scan usage, history, and reports belong in Supabase.
+- Provider API keys must stay encrypted at rest and out of browser bundles/responses.

@@ -1,5 +1,5 @@
 import type {
-  CheckResult, CheckStatus, Evidence, ScannedPage, ScoreSummary, SiteContext, TargetInfo,
+  CheckResult, CheckStatus, ChecklistItem, Evidence, ScannedPage, ScoreSummary, SiteContext, TargetInfo,
 } from "./types";
 
 // Penalty ceilings from the Schedule to the DPDP Act, 2023 (₹ crore).
@@ -97,10 +97,10 @@ const TEXT_RULES: TextRule[] = [
     required: [/(retain|retention|stor(e|ed) (for|until)|keep (your )?(data|information))/i, /(\d+\s*(day|month|year)s?|as long as (necessary|required)|until|eras|delet)/i],
   },
   {
-    id: "security-disclosure", title: "Reasonable security safeguards described", reference: "s.8(5); Rule 6",
+    id: "security-disclosure", title: "Security practices disclosed in the privacy notice", reference: "s.8(5); Rule 6",
     category: "Security", weight: 7, maxPenaltyCr: PENALTY.security,
-    criteria: "Notice describes concrete safeguards (encryption, access control, logging/monitoring, backups).",
-    remediation: "Document encryption, access controls, logging & monitoring for 1 year, and backup measures per Rule 6.",
+    criteria: "The privacy notice describes the security practices the operator actually uses. This check only detects disclosure; it cannot verify those controls.",
+    remediation: "Describe only safeguards you have verified are active, and separately verify them in the hosting and database configuration.",
     required: [/(encrypt|secur(e|ity) (measures|safeguards|practices)|access control|safeguard)/i],
   },
   {
@@ -119,9 +119,9 @@ const TEXT_RULES: TextRule[] = [
   },
   {
     id: "cross-border", title: "Cross-border transfer disclosure", reference: "s.16",
-    category: "Data lifecycle", weight: 3, maxPenaltyCr: PENALTY.general,
-    criteria: "Notice states where data is stored/processed and whether it is transferred outside India.",
-    remediation: "Disclose storage locations and any transfer of personal data outside India.",
+    category: "Transparency (best practice)", weight: 0, maxPenaltyCr: 0,
+    criteria: "Transparency check only. Section 16 governs transfer restrictions; it does not impose a general duty to publish a country-by-country location list.",
+    remediation: "For transparency, identify the providers and known processing regions. Verify current locations and any Government transfer restrictions with each provider.",
     required: [/(outside (of )?india|transfer(red)? (to|outside)|international(ly)? transfer|servers? (located )?in|cross[- ]border|stored in)/i],
   },
   {
@@ -177,20 +177,19 @@ export function runChecks(target: TargetInfo, pages: ScannedPage[], ctx: SiteCon
 
   // Consent at collection points
   const forms = ok.flatMap((p) => p.findings.forms.map((f) => ({ page: p.url, f })));
-  const withCb = forms.filter((x) => x.f.hasConsentCheckbox);
-  const noticeOnly = forms.filter((x) => !x.f.hasConsentCheckbox && (x.f.hasPrivacyLink || x.f.hasNoticeText));
-  const none = forms.filter((x) => !x.f.hasConsentCheckbox && !x.f.hasPrivacyLink && !x.f.hasNoticeText);
+  const fullyEvidenced = forms.filter(({ f }) => f.hasConsentCheckbox && f.hasPrivacyLink && /\bI\s+(?:freely\s+)?(?:expressly\s+)?consent\b[\s\S]{0,100}\b(personal data|processing)\b[\s\S]{0,100}\bpurpose\b/i.test(f.consentCheckboxText ?? ""));
+  const someNotice = forms.some(({ f }) => f.hasConsentCheckbox || f.hasPrivacyLink || f.hasNoticeText);
   results.push({
     id: "consent-forms", title: "Affirmative consent at data-collection forms", reference: "s.6(1), s.5(1); Rule 3",
     category: "Consent", weight: 10, maxPenaltyCr: PENALTY.general,
     criteria: "Every form collecting personal data shows a notice link and obtains free, specific, informed, unambiguous consent by clear affirmative action.",
     remediation: "Add an unticked consent checkbox with purpose text and a privacy-notice link to every form that collects personal data.",
-    status: forms.length === 0 ? "na" : none.length === 0 && noticeOnly.length === 0 ? "pass" : withCb.length + noticeOnly.length > 0 ? "partial" : "fail",
+    status: forms.length === 0 ? "na" : fullyEvidenced.length === forms.length ? "pass" : someNotice ? "partial" : "fail",
     evidence: forms.length === 0
       ? [{ page: "—", detail: "No forms collecting personal data were detected on the scanned pages." }]
       : forms.slice(0, 6).map((x) => ({
           page: x.page,
-          detail: `Form collecting [${x.f.fields.join(", ")}]: ${x.f.hasConsentCheckbox ? "has consent checkbox" : x.f.hasPrivacyLink || x.f.hasNoticeText ? "notice text/link only — no affirmative consent action" : "no consent or notice at all"}.`,
+          detail: `Form collecting [${x.f.fields.join(", ")}]: ${fullyEvidenced.some((item) => item.page === x.page && item.f === x.f) ? "has an unticked, purpose-specific consent statement and privacy link" : x.f.hasConsentCheckbox ? `checkbox found, but its text is not enough to establish specific consent${x.f.consentCheckboxText ? `: “${x.f.consentCheckboxText.slice(0, 120)}”` : ""}` : x.f.hasPrivacyLink || x.f.hasNoticeText ? "notice text/link found, but no affirmative consent action detected" : "no consent or notice detected"}.`,
         })),
   });
 
@@ -244,16 +243,17 @@ export function runChecks(target: TargetInfo, pages: ScannedPage[], ctx: SiteCon
   });
 
   // Language
-  const langs = [...new Set(ok.flatMap((p) => p.signals.indianLanguages))];
+  const langs = [...new Set(policyPages.flatMap((p) => p.signals.indianLanguages))];
+  const englishNotice = policyPages.some((p) => /^en(?:-|$)/i.test(p.signals.htmlLang));
   results.push({
     id: "language", title: "Notice available in English or Eighth Schedule languages", reference: "s.5(3)",
     category: "Notice", weight: 4, maxPenaltyCr: PENALTY.general,
-    criteria: "Users must have the option to read the notice in English or any of the 22 languages in the Eighth Schedule.",
-    remediation: "Offer the privacy notice and consent request in Hindi and other Indian languages relevant to your users.",
-    status: langs.length ? "pass" : "partial",
+    criteria: "The notice must be available in English or a language in the Eighth Schedule; English alone satisfies this language option.",
+    remediation: "Keep the notice available in clear English. Add other languages if needed for the people you serve.",
+    status: policyPages.length === 0 ? "na" : langs.length || englishNotice ? "pass" : "partial",
     evidence: [
-      { page: home?.url ?? target.finalUrl, detail: `HTML lang="${home?.signals.htmlLang || "unset"}"; hreflang: ${[...new Set(ok.flatMap((p) => p.signals.hreflangs))].join(", ") || "none"}` },
-      { page: home?.url ?? target.finalUrl, detail: langs.length ? `Indian language options found: ${langs.join(", ")}` : "Only one language detected; no option to view the notice in an Eighth Schedule language." },
+      { page: policyPages[0]?.url ?? home?.url ?? target.finalUrl, detail: `Privacy notice HTML lang="${policyPages[0]?.signals.htmlLang || "unset"}"; hreflang: ${[...new Set(policyPages.flatMap((p) => p.signals.hreflangs))].join(", ") || "none"}` },
+      { page: policyPages[0]?.url ?? home?.url ?? target.finalUrl, detail: policyPages.length === 0 ? "No privacy notice was scanned; language cannot be assessed." : langs.length ? `Indian language options found: ${langs.join(", ")}` : englishNotice ? "The privacy notice declares English, satisfying the statutory language option." : "The scan could not confirm English or an Eighth Schedule language in the privacy notice." },
     ],
   });
 
@@ -261,16 +261,21 @@ export function runChecks(target: TargetInfo, pages: ScannedPage[], ctx: SiteCon
   const childRe = /(child(ren)?|minor|under (the age of )?18|below 18|parent(al)? consent|guardian)/i;
   const childEv = findIn(policyPages, childRe, 2);
   const parental = findIn(policyPages, /(verifiable )?(parent(al)?|guardian)('s)? consent/i, 1);
-  const targetsKids = ctx?.targetsChildren ?? false;
+  // Audience and age status cannot reliably be established from marketing copy or an LLM.
+  // Only explicit collection fields or clear notice evidence can trigger this check.
+  const targetsKids = false;
+  const childCollectionFields = forms.some(({ f }) => f.fields.some((field) => /child|minor|guardian|parent|date of birth|\bage\b/i.test(field)));
+  const saysNotForChildren = findIn(policyPages, /(not intended|not directed|not designed|do not (use|allow|serve)|under 18|below 18)[\s\S]{0,100}(child|minor|under 18)|(?:child|minor|under 18)[\s\S]{0,100}(?:not intended|not directed|not designed|prohibit)/i, 1).length > 0;
+  const childProcessingEvidence = targetsKids || childCollectionFields || (childEv.length > 0 && !saysNotForChildren);
   results.push({
     id: "children", title: "Children's data: verifiable parental consent", reference: "s.9; Rule 10",
     category: "Children", weight: targetsKids ? 10 : 5, maxPenaltyCr: PENALTY.children,
     criteria: "Notice addresses users under 18: verifiable parental consent, no tracking/behavioural monitoring or targeted ads at children.",
     remediation: "Add an age-gate and verifiable parental consent flow (Rule 10), and prohibit tracking and targeted advertising to children.",
-    status: parental.length ? "pass" : childEv.length ? "partial" : "fail",
+    status: parental.length ? "pass" : childProcessingEvidence ? (childEv.length ? "partial" : "fail") : "na",
     evidence: [
-      ...(ctx ? [{ page: "Site analysis", detail: targetsKids ? "Site appears to serve children — weight doubled." : "Site does not appear to target children; general disclosure still expected." }] : []),
-      ...(childEv.length || parental.length ? [...parental, ...childEv] : [{ page: policyPages.map((p) => p.url).join(", ") || "—", detail: "No reference to children/minors or parental consent found." }]),
+      ...(ctx ? [{ page: "Site analysis", detail: "Audience and legal status are not inferred by the language model." }] : []),
+      ...(parental.length || childEv.length ? [...parental, ...childEv] : [{ page: policyPages.map((p) => p.url).join(", ") || "—", detail: childProcessingEvidence ? "Child-directed use or child data collection was indicated, but verifiable parental consent was not found." : "No child-directed service or child-data collection was evidenced in the scanned pages. N/A is not proof that child data is never processed." }]),
     ],
   });
 
@@ -289,19 +294,6 @@ export function runChecks(target: TargetInfo, pages: ScannedPage[], ctx: SiteCon
     ],
   });
 
-  // Significant data fiduciary (informational, only when likely)
-  if (ctx?.likelySignificantDataFiduciary) {
-    const ev = findIn(policyPages, /(data protection impact assessment|DPIA|independent (data )?audit|data protection officer)/i, 2);
-    results.push({
-      id: "sdf", title: "Significant Data Fiduciary obligations", reference: "s.10; Rule 13",
-      category: "Accountability", weight: 6, maxPenaltyCr: PENALTY.sdf,
-      criteria: "Likely SDF: must appoint an India-based DPO, run annual DPIA and independent audit.",
-      remediation: "Appoint an India-based DPO, conduct annual DPIA and audit, and disclose them.",
-      status: ev.length ? "partial" : "fail",
-      evidence: [{ page: "Site analysis", detail: ctx.reasoning }, ...ev],
-    });
-  }
-
   if (ok.some((p) => p.visualUnavailable)) {
     for (const r of results) if (["consent-forms", "no-preticked", "cookie-banner", "trackers-preconsent"].includes(r.id)) {
       r.status = "na";
@@ -314,15 +306,32 @@ export function runChecks(target: TargetInfo, pages: ScannedPage[], ctx: SiteCon
 export function summarize(results: CheckResult[]): ScoreSummary {
   const counts: Record<CheckStatus, number> = { pass: 0, partial: 0, fail: 0, na: 0 };
   let earned = 0, possible = 0;
-  let maxExposure = 0;
   for (const r of results) {
     counts[r.status]++;
     if (r.status === "na") continue;
     possible += r.weight;
     earned += r.weight * CREDIT[r.status];
-    if (r.status !== "pass") { maxExposure = Math.max(maxExposure, r.maxPenaltyCr); }
   }
   const score = possible ? Math.round((earned / possible) * 1000) / 10 : 0;
   const grade = score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : score >= 40 ? "D" : "F";
-  return { score, earned, possible, counts, grade, exposureCr: maxExposure };
+  // A website evidence scan cannot estimate an operator's legal penalty exposure.
+  return { score, earned, possible, counts, grade, exposureCr: 0 };
+}
+
+// Build remediation from the scanner's fixed, reviewable checks. AI-generated legal
+// references previously invented rule numbers, so AI output is never used as legal advice.
+export function checklistFromFindings(results: CheckResult[]): ChecklistItem[] {
+  return results
+    .filter((result) => result.status === "fail" || result.status === "partial")
+    .map((result) => ({
+      id: result.id,
+      area: result.category,
+      requirement: result.title,
+      reference: result.reference,
+      appliesBecause: result.status === "partial"
+        ? `Some evidence was found, but the criterion is only partially supported. ${result.evidence[0]?.detail ?? "Review the evidence and coverage."}`
+        : `The scanned pages did not provide sufficient evidence for this criterion. ${result.evidence[0]?.detail ?? "Review the scan coverage before treating this as absent."}`,
+      solution: result.remediation,
+      priority: result.weight >= 7 ? "high" : result.weight >= 4 ? "medium" : "low",
+    }));
 }

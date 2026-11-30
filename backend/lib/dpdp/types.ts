@@ -6,6 +6,7 @@ export interface FormFinding {
   hasConsentCheckbox: boolean;
   hasPrivacyLink: boolean;
   hasNoticeText: boolean;
+  consentCheckboxText?: string;
 }
 
 export interface PageFindings {
@@ -28,6 +29,7 @@ export interface PageIssue {
 }
 
 export interface ChecklistItem {
+  id: string;
   area: string;
   requirement: string;
   reference: string;
