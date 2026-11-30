@@ -1,0 +1,13 @@
+{
+  "name": "cleardata-project",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "test": "npm --prefix frontend test && npm --prefix backend test",
+    "install:apps": "node scripts/setup.mjs"
+  }
+}

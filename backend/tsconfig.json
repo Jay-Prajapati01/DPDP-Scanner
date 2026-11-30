@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@tanstack/react-start": ["./node_modules/@tanstack/react-start"],
+      "@tanstack/react-start/server": ["./node_modules/@tanstack/react-start/dist/esm/server.d.ts"]
+    }
+  },
+  "include": ["server.ts", "start.ts", "lib/**/*.ts"]
+}
