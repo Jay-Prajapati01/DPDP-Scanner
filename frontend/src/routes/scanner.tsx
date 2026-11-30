@@ -29,7 +29,7 @@ export const Route = createFileRoute("/scanner")({
     }
   },
   head: () => ({ meta: [
-    { title: "Scanner | ClearData" },
+    { title: "Scanner | QuickDPDP" },
     { name: "description", content: "Review public website evidence against DPDP criteria." },
   ] }),
   component: ScannerPage,
@@ -70,7 +70,7 @@ function ScannerPage() {
 
   return <div className="bg-background text-foreground">
     <header className="border-b border-border"><div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-4">
-      <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>Clear<span className="text-primary">Data</span></Link>
+      <Link to="/" className="flex items-center gap-2 font-display text-lg font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>Quick<span className="text-primary">DPDP</span></Link>
       <nav aria-label="Main navigation" className="ml-auto flex items-center gap-4 text-sm">
         <Link to="/scanner" className="font-medium text-primary">Scanner</Link><Link to="/history" className="hover:text-primary">History</Link><Link to="/settings" className="hover:text-primary">Settings</Link>
         <Link to="/account" className="flex items-center gap-2 font-medium text-primary hover:underline">{user && <span className="grid size-7 place-items-center rounded-full bg-primary/10 font-semibold uppercase">{user.displayName.trim().charAt(0) || "P"}</span>}{user ? "Profile" : "Account"}</Link>

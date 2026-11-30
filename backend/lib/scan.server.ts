@@ -96,7 +96,7 @@ async function fetchPublicPage(start: URL): Promise<{ response: Response; ips: s
     const response = await fetch(current.toString(), {
       redirect: "manual",
       signal: AbortSignal.timeout(12000),
-      headers: { "user-agent": "Mozilla/5.0 (compatible; ClearDataScanner/1.0)", accept: "text/html,*/*" },
+      headers: { "user-agent": "Mozilla/5.0 (compatible; QuickDPDPScanner/1.0)", accept: "text/html,*/*" },
     });
     if (response.status < 300 || response.status >= 400) return { response, ips: dns.ips };
     const location = response.headers.get("location");

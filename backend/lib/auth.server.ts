@@ -3,7 +3,12 @@ import { deleteCookie, getCookie, getRequestHeader, getRequestIP, setCookie } fr
 import { databaseReady, dbAll, dbGet, dbRun, dbTransaction, recordSecurityAudit, type Transaction } from "./database.server";
 import { getPublicProviderSettings } from "./provider-settings.server";
 
-const sessionCookie = "cleardata_session";
+const sessionCookie = "quickdpdp_session";
+const legacySessionCookie = "cleardata_session";
+const googleStateCookie = "quickdpdp_google_state";
+const legacyGoogleStateCookie = "cleardata_google_state";
+const noticeAckCookie = "quickdpdp_notice_ack";
+const legacyNoticeAckCookie = "cleardata_notice_ack";
 const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 function secureCookiesForRequest() {
   const origin = getRequestHeader("origin") ?? "";
@@ -17,7 +22,7 @@ function googleRedirectUri() {
   try { origin = getRequestHeader("origin"); } catch { /* Called outside a request context; use the configured callback. */ }
   if (!origin) return configured;
   let parsed: URL;
-  try { parsed = new URL(origin); } catch { throw new AuthError("Google sign-in could not verify this app origin. Open ClearData from its normal local or public URL and try again."); }
+  try { parsed = new URL(origin); } catch { throw new AuthError("Google sign-in could not verify this app origin. Open QuickDPDP from its normal local or public URL and try again."); }
   const localOrigin = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname) && parsed.protocol === "http:";
   const quickTunnelOrigin = parsed.protocol === "https:" && parsed.hostname.endsWith(".trycloudflare.com");
   let configuredOrigin = false;
@@ -38,7 +43,7 @@ async function initializeAuthDatabase() {
   const now = Date.now();
     const existing = await dbGet("SELECT id FROM users WHERE role='admin' LIMIT 1") as { id: string } | undefined;
   if (!existing) {
-      await dbRun("INSERT INTO users(id,login,email,display_name,password_hash,role,must_change_password,created_at,updated_at) VALUES(?,?,?,?,?,'admin',1,?,?) ON CONFLICT DO NOTHING", [randomBytes(16).toString("hex"), adminLogin, `${adminLogin.toLowerCase()}@cleardata.local`, "ClearData Admin", hashPassword(adminPassword), now, now]);
+      await dbRun("INSERT INTO users(id,login,email,display_name,password_hash,role,must_change_password,created_at,updated_at) VALUES(?,?,?,?,?,'admin',1,?,?) ON CONFLICT DO NOTHING", [randomBytes(16).toString("hex"), adminLogin, `${adminLogin.toLowerCase()}@quickdpdp.local`, "QuickDPDP Admin", hashPassword(adminPassword), now, now]);
     }
   }
 }
@@ -134,16 +139,27 @@ async function establishSession(user: UserRecord) {
   const expires = now + sessionLifetimeMs;
   await dbRun("INSERT INTO sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)", [digest(token), user.id, expires, now]);
   setCookie(sessionCookie, token, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/", maxAge: sessionLifetimeMs / 1000 });
+  deleteCookie(legacySessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
   return publicUser(user, await usageCount(user.id));
 }
 
 export async function getCurrentUser() {
   await authDatabaseReady();
-  const token = getCookie(sessionCookie);
+  const currentToken = getCookie(sessionCookie);
+  const token = currentToken ?? getCookie(legacySessionCookie);
   if (!token) return null;
   const now = currentTime(); const tokenHash = digest(token);
-  const row = await dbGet("SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? LIMIT 1", [tokenHash, now]) as UserRecord | undefined;
-  if (!row) { await dbRun("DELETE FROM sessions WHERE token_hash=?", [tokenHash]); return null; }
+  const row = await dbGet("SELECT u.*,s.expires_at AS session_expires_at FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? LIMIT 1", [tokenHash, now]) as (UserRecord & { session_expires_at: number }) | undefined;
+  if (!row) {
+    await dbRun("DELETE FROM sessions WHERE token_hash=?", [tokenHash]);
+    deleteCookie(sessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+    deleteCookie(legacySessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+    return null;
+  }
+  if (!currentToken) {
+    setCookie(sessionCookie, token, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/", maxAge: Math.max(1, (row.session_expires_at - now) / 1000) });
+    deleteCookie(legacySessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  }
   if (row.plan !== "Free" && row.plan_expires_at != null && row.plan_expires_at <= now) {
     await dbRun("UPDATE users SET plan='Free',plan_expires_at=NULL,updated_at=? WHERE id=?", [now, row.id]);
     row.plan = "Free"; row.plan_expires_at = null;
@@ -153,13 +169,14 @@ export async function getCurrentUser() {
 
 export async function signOut() {
   await authDatabaseReady();
-  const token = getCookie(sessionCookie);
-  if (token) {
+  const tokens = [...new Set([getCookie(sessionCookie), getCookie(legacySessionCookie)].filter((token): token is string => !!token))];
+  for (const token of tokens) {
     const session = await dbGet<{ user_id: string }>("SELECT user_id FROM sessions WHERE token_hash=?", [digest(token)]);
     if (session) await recordSecurityAudit(session.user_id, "account.logout");
     await dbRun("DELETE FROM sessions WHERE token_hash=?", [digest(token)]);
   }
   deleteCookie(sessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  deleteCookie(legacySessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
   return { success: true };
 }
 
@@ -169,8 +186,8 @@ export function googleLoginUrl(noticeVersion: string) {
   if (!clientId || !process.env.GOOGLE_CLIENT_SECRET || !redirectUri) throw new AuthError("Google sign-in is not configured. Add Google OAuth credentials and a registered callback URL.");
   const state = randomBytes(32).toString("base64url");
   if (noticeVersion !== PRIVACY_NOTICE_VERSION) throw new AuthError("Please review the current privacy notice before continuing with Google.");
-  setCookie("cleardata_notice_ack", noticeVersion, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/", maxAge: 300 });
-  setCookie("cleardata_google_state", state, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/", maxAge: 300 });
+  setCookie(noticeAckCookie, noticeVersion, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/", maxAge: 300 });
+  setCookie(googleStateCookie, state, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/", maxAge: 300 });
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: "code", scope: "openid email profile", state, prompt: "select_account" }).toString();
   return url.toString();
@@ -178,10 +195,12 @@ export function googleLoginUrl(noticeVersion: string) {
 
 export async function completeGoogleLogin(code: string, returnedState: string) {
   await authDatabaseReady();
-  const state = getCookie("cleardata_google_state");
-  deleteCookie("cleardata_google_state", { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
-  const noticeVersion = getCookie("cleardata_notice_ack");
-  deleteCookie("cleardata_notice_ack", { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  const state = getCookie(googleStateCookie) ?? getCookie(legacyGoogleStateCookie);
+  deleteCookie(googleStateCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  deleteCookie(legacyGoogleStateCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  const noticeVersion = getCookie(noticeAckCookie) ?? getCookie(legacyNoticeAckCookie);
+  deleteCookie(noticeAckCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  deleteCookie(legacyNoticeAckCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
   if (noticeVersion !== PRIVACY_NOTICE_VERSION) throw new AuthError("The privacy notice acknowledgement expired. Return to your account and restart Google sign-in.");
   if (!state || state.length !== returnedState.length || !timingSafeEqual(Buffer.from(state), Buffer.from(returnedState))) throw new AuthError("Google sign-in expired or could not be verified. Please try again.");
   const clientId = process.env.GOOGLE_CLIENT_ID, clientSecret = process.env.GOOGLE_CLIENT_SECRET, redirectUri = googleRedirectUri();
@@ -205,7 +224,7 @@ export async function completeGoogleLogin(code: string, returnedState: string) {
   const id = randomBytes(16).toString("hex"), now = currentTime();
   const randomPassword = hashPassword(randomBytes(48).toString("base64url"));
   await dbTransaction(async (tx) => {
-    await tx.run("INSERT INTO users(id,login,email,display_name,password_hash,auth_provider,must_change_password,created_at,updated_at) VALUES(?,?,?,?,?,'google',1,?,?)", [id, email, email, profile.name?.slice(0,100) || email.split("@")[0] || "ClearData user", randomPassword, now, now]);
+    await tx.run("INSERT INTO users(id,login,email,display_name,password_hash,auth_provider,must_change_password,created_at,updated_at) VALUES(?,?,?,?,?,'google',1,?,?)", [id, email, email, profile.name?.slice(0,100) || email.split("@")[0] || "QuickDPDP user", randomPassword, now, now]);
     await tx.run("INSERT INTO security_audit_events(user_id,event_type,event_at,details) VALUES(?,?,?,?)", [id, "account.created", now, JSON.stringify({ method: "google" })]);
     await tx.run("INSERT INTO security_audit_events(user_id,event_type,event_at,details) VALUES(?,?,?,?)", [id, "privacy_notice.acknowledged", now, JSON.stringify({ version: PRIVACY_NOTICE_VERSION })]);
   });
@@ -265,9 +284,10 @@ export async function deleteAccount(userId: string, password: string, confirmati
   if (!user || (user.auth_provider === "password" && !verifyPassword(password, user.password_hash))) throw new AuthError("Password confirmation is incorrect.");
   await recordSecurityAudit(userId, "account.deleted");
   await dbRun("DELETE FROM users WHERE id=?", [userId]);
-  const token = getCookie(sessionCookie);
+  const token = getCookie(sessionCookie) ?? getCookie(legacySessionCookie);
   if (token) await dbRun("DELETE FROM sessions WHERE token_hash=?", [digest(token)]);
   deleteCookie(sessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
+  deleteCookie(legacySessionCookie, { httpOnly: true, secure: secureCookiesForRequest(), sameSite: "lax", path: "/" });
   return { success: true };
 }
 

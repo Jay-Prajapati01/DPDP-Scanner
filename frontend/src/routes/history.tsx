@@ -12,7 +12,7 @@ export const Route = createFileRoute("/history")({
     const history = user ? await scanHistoryFn() : null;
     return { user, history };
   },
-  head: () => ({ meta: [{ title: "Scan history | ClearData" }, { name: "description", content: "Review and manage saved website scan reports." }] }),
+  head: () => ({ meta: [{ title: "Scan history | QuickDPDP" }, { name: "description", content: "Review and manage saved website scan reports." }] }),
   component: HistoryPage,
 });
 
@@ -37,9 +37,9 @@ function HistoryPage() {
   };
 
   return <main className="bg-background text-foreground">
-    <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4"><Link to="/" className="flex items-center gap-2 font-display font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>ClearData</Link><nav aria-label="Main navigation" className="flex gap-4 text-sm"><Link to="/scanner">Scanner</Link><Link to="/settings">Settings</Link><Link to="/account" className="text-primary">{user ? "Profile" : "Account"}</Link><Link to="/privacy">Privacy</Link></nav></div></header>
+    <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4"><Link to="/" className="flex items-center gap-2 font-display font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>QuickDPDP</Link><nav aria-label="Main navigation" className="flex gap-4 text-sm"><Link to="/scanner">Scanner</Link><Link to="/settings">Settings</Link><Link to="/account" className="text-primary">{user ? "Profile" : "Account"}</Link><Link to="/privacy">Privacy</Link></nav></div></header>
       <section className="mx-auto max-w-6xl px-5 py-10">
-      <p className="font-mono text-xs uppercase tracking-widest text-primary">Workspace</p><h1 className="mt-2 font-display text-3xl font-bold">Scan history</h1><p className="mt-2 text-sm text-muted-foreground">Saved reports belong to your account, can be reopened after refresh or sign-in, and are automatically deleted after 365 days. <Link to="/reports" className="text-primary underline">Detailed report exports</Link>.</p>
+      <p className="font-mono text-xs uppercase tracking-widest text-primary">Workspace</p><h1 className="mt-2 font-display text-3xl font-bold">Scan history</h1><p className="mt-2 text-sm text-muted-foreground">Saved scans belong to your account and are automatically deleted after 365 days. <Link to="/saved-reports" className="text-primary underline">Open saved report exports</Link>.</p>
       {!user ? <div className="mt-6 rounded-xl border border-border bg-card p-5 text-sm">Sign in to view saved reports. <Link to="/account" className="text-primary underline">Go to your account</Link>.</div> : <section className="mt-6 rounded-2xl border border-border bg-card p-5">
         {error && <p role="alert" className="mb-4 rounded-lg border border-fail/40 bg-fail/10 p-3 text-sm text-fail">{error}</p>}
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Your saved scans ({items.length})</h2><Button variant="outline" size="sm" disabled={busy || !items.length} onClick={() => void clear()}><Trash2 className="size-4"/>Clear scan history</Button></div>

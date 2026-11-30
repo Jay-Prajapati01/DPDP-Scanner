@@ -97,7 +97,7 @@ export function useScan(initialSnapshot: ScanSnapshot | null, retryInitialLoad: 
         timer.current = setTimeout(poll, 1000);
       } catch {
         if (requestId !== pollId.current) return;
-        setConnectionMessage("Connection to ClearData was interrupted. Keep this page open to reconnect automatically and load your saved progress.");
+        setConnectionMessage("Connection to QuickDPDP was interrupted. Keep this page open to reconnect automatically and load your saved progress.");
         timer.current = setTimeout(poll, 2500);
       }
     };
@@ -122,7 +122,7 @@ export function useScan(initialSnapshot: ScanSnapshot | null, retryInitialLoad: 
       applySnapshot(initialSnapshot);
       if (!["done", "error"].includes(initialSnapshot.phase)) attach(initialSnapshot.id);
     } else if (retryInitialLoad) {
-      setConnectionMessage("Loading saved scan progress. ClearData will retry automatically if the connection drops.");
+      setConnectionMessage("Loading saved scan progress. QuickDPDP will retry automatically if the connection drops.");
       attach(reportId);
     }
     return () => {
@@ -153,7 +153,7 @@ export function useScan(initialSnapshot: ScanSnapshot | null, retryInitialLoad: 
       if (response.data.phase !== "done" && response.data.phase !== "error") attach(jobId);
     } catch {
       if (requestId !== pollId.current) return;
-      setConnectionMessage("ClearData could not confirm the scan start. Reconnecting automatically.");
+      setConnectionMessage("QuickDPDP could not confirm the scan start. Reconnecting automatically.");
       attach(jobId, url, undefined, onSaved);
     }
   }, [applySnapshot, attach, createJob]);
@@ -175,7 +175,7 @@ export function useScan(initialSnapshot: ScanSnapshot | null, retryInitialLoad: 
       if (!["done", "error"].includes(response.data.phase)) attach(snapshotId);
     } catch {
       if (requestId === pollId.current) {
-        setConnectionMessage("Could not confirm the resume request. ClearData will reconnect and continue the same scan.");
+        setConnectionMessage("Could not confirm the resume request. QuickDPDP will reconnect and continue the same scan.");
         attach(snapshotId, undefined, resumeCheckpoint);
       }
     } finally { setResuming(false); }

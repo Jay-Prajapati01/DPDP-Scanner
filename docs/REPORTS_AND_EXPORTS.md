@@ -6,7 +6,7 @@ The `/reports` page opens the user's most recent saved scan (or a scan selected 
 
 Users can choose PDF, Markdown, plain text, or Word (`.docx`). A generated report includes scan scope and timestamps, the counts and score, all criteria and evidence, unknowns/limitations, and the remediation checklist. It explicitly says the result is an automated public-evidence assessment and not legal advice, an audit, or a compliance certification. Score is an evidence signal and not a legal readiness guarantee.
 
-Checklist updates are saved to Supabase as the user checks items. Each action shows why it was raised and a suggested solution. Export history lists previously generated files and lets the user download them again. A browser download is created only on an explicit user action; the browser is not used as persistent report storage.
+Checklist updates are saved to Supabase as the user checks items. Each action shows why it was raised and a suggested solution. `/saved-reports` is a separate library page for the user's complete saved export history, with search, format filters, scan links and repeat downloads. A browser download is created only on an explicit user action; the browser is not used as persistent report storage.
 
 ## Storage and access control
 

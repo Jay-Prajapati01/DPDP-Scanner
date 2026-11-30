@@ -1,6 +1,6 @@
-# ClearData
+# QuickDPDP
 
-ClearData scans public websites for visible privacy and consent signals relevant to India’s DPDP Act. Its automated findings are informational, not legal advice or a compliance certification.
+QuickDPDP scans public websites for visible privacy and consent signals relevant to India’s DPDP Act. Its automated findings are informational, not legal advice or a compliance certification.
 
 ## Run locally
 
@@ -32,6 +32,8 @@ The admin portal is `/DPDP_admin`. Sign-up/login, profile correction, password c
 Set `DATABASE_URL` in `backend/.env` to the project's Supabase PostgreSQL Session Pooler connection string. On startup, the backend applies the versioned SQL migrations in `supabase/migrations/`. User accounts, sessions, provider settings, promo records, scan usage, scan history, and full scan reports are stored in Supabase. Browser storage is not used for app data; a one-time migration moves old device-only scan history into the signed-in account. The Supabase publishable/anon key is not used by this server-side database connection, and a service-role/database credential must never be placed in frontend code or committed. An older SQLite import script remains only for transferring legacy local account data into an empty Supabase project.
 
 For a tunnel demo, keep the Node app running on the host laptop and forward the tunnel to `http://127.0.0.1:8081`. Set `COOKIE_SECURE=true` in `backend/.env` when users access it through HTTPS. The app requires Supabase PostgreSQL and a persistent Node host; it is not a Cloudflare Workers/Pages app.
+
+Cookie preferences are available in the bottom notice and `/cookies`; the choice is stored in Supabase. The app currently loads no analytics or advertising scripts. Essential authentication and OAuth cookies remain enabled for account security.
 
 ## Privacy and deployment
 

@@ -10,7 +10,7 @@ export const Route = createFileRoute("/auth/callback")({
     state: typeof search.state === "string" ? search.state : "",
     error: typeof search.error === "string" ? search.error : "",
   }),
-  head: () => ({ meta: [{ title: "Google sign-in | ClearData" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({ meta: [{ title: "Google sign-in | QuickDPDP" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: GoogleCallback,
 });
 

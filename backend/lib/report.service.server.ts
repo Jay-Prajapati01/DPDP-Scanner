@@ -134,7 +134,7 @@ function statusGroups(report: ReportSnapshot) {
 function renderMarkdown(report: ReportSnapshot) {
   const s = report.summary;
   const lines = [
-    `# ClearData — Detailed Website Evidence Report`, "",
+    `# QuickDPDP — Detailed Website Evidence Report`, "",
     `**Website:** ${report.website}  `,
     `**Generated:** ${fmtDate(report.generatedAt)}  `,
     `**Scan ID:** ${report.scanId}  `,
@@ -176,7 +176,7 @@ function renderMarkdown(report: ReportSnapshot) {
     "These items are not concluded to be violations; the public scan cannot verify them. Review them with the operator and qualified counsel:", "",
     ...report.unknowns.map((item) => `- ${item}`), "",
     "## Implementation checklist", "",
-    report.actions.length ? "Progress is saved in ClearData/Supabase. Re-export to include the latest completion state." : "No failed or partial checks produced follow-up actions.", "");
+    report.actions.length ? "Progress is saved in QuickDPDP/Supabase. Re-export to include the latest completion state." : "No failed or partial checks produced follow-up actions.", "");
   if (report.actions.length) for (const item of report.actions) {
     lines.push(`- [${item.completed ? "x" : " "}] **${item.priority.toUpperCase()} — ${escapeMd(item.requirement)}** (${escapeMd(item.area)} · ${escapeMd(item.reference)})`,
       `  - Why: ${escapeMd(item.appliesBecause)}`,
@@ -200,14 +200,14 @@ function renderText(report: ReportSnapshot) {
 function renderPdf(report: ReportSnapshot): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
-    const doc = new PDFDocument({ size: "A4", margins: { top: 58, bottom: 56, left: 48, right: 48 }, bufferPages: true, info: { Title: `ClearData website evidence report — ${report.website}`, Author: "ClearData", Subject: "Detailed public-evidence assessment" } });
+    const doc = new PDFDocument({ size: "A4", margins: { top: 58, bottom: 56, left: 48, right: 48 }, bufferPages: true, info: { Title: `QuickDPDP website evidence report — ${report.website}`, Author: "QuickDPDP", Subject: "Detailed public-evidence assessment" } });
     doc.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
     doc.on("error", reject);
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     const pageHeader = () => {
       const y = doc.y;
       doc.save().fillColor("#0b8277").rect(0, 0, doc.page.width, 8).fill().restore();
-      doc.font("Helvetica-Bold").fontSize(9).fillColor("#0b6d65").text("ClearData", doc.page.margins.left, 22, { continued: true });
+      doc.font("Helvetica-Bold").fontSize(9).fillColor("#0b6d65").text("QuickDPDP", doc.page.margins.left, 22, { continued: true });
       doc.font("Helvetica").fontSize(8).fillColor("#667085").text("  |  Website Evidence Report", { align: "right" });
       doc.moveTo(doc.page.margins.left, 42).lineTo(doc.page.width - doc.page.margins.right, 42).strokeColor("#d9e2e7").stroke();
       doc.y = Math.max(y, 58);
@@ -267,7 +267,7 @@ function renderPdf(report: ReportSnapshot): Promise<Buffer> {
       doc.switchToPage(index);
       const y = doc.page.height - 35;
       doc.moveTo(doc.page.margins.left, y - 7).lineTo(doc.page.width - doc.page.margins.right, y - 7).strokeColor("#d9e2e7").stroke();
-      doc.font("Helvetica").fontSize(8).fillColor("#667085").text(`ClearData · Scan ${report.scanId} · Page ${index + 1} of ${range.count}`, doc.page.margins.left, y, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right, align: "center" });
+      doc.font("Helvetica").fontSize(8).fillColor("#667085").text(`QuickDPDP · Scan ${report.scanId} · Page ${index + 1} of ${range.count}`, doc.page.margins.left, y, { width: doc.page.width - doc.page.margins.left - doc.page.margins.right, align: "center" });
     }
     doc.end();
   });
@@ -294,7 +294,7 @@ async function renderWord(report: ReportSnapshot) {
     new TableCell({ children: [wordParagraph(String(report.summary?.counts[status.toLowerCase() as keyof ScoreSummary["counts"]] ?? 0))], width: { size: 35, type: WidthType.PERCENTAGE } }),
   ] }));
   const children = [
-    wordParagraph("ClearData", { heading: HeadingLevel.TITLE, color: "0B6D65" }),
+    wordParagraph("QuickDPDP", { heading: HeadingLevel.TITLE, color: "0B6D65" }),
     wordParagraph("Detailed website evidence report", { heading: HeadingLevel.HEADING_1 }),
     wordParagraph(report.website, { bold: true, color: "0B6D65" }),
     wordParagraph(`Generated: ${fmtDate(report.generatedAt)}   |   Scan ID: ${report.scanId}`),
@@ -325,11 +325,11 @@ async function renderWord(report: ReportSnapshot) {
     wordParagraph("PASS means the scanner found the configured evidence signal; FAIL means it did not find enough evidence; PARTIAL means evidence was incomplete; N/A means not assessed or not applicable based on available evidence. A qualified human should verify the findings."),
   ];
   const document = new Document({
-    creator: "ClearData", title: `ClearData report — ${report.website}`,
+    creator: "QuickDPDP", title: `QuickDPDP report — ${report.website}`,
     styles: { default: { document: { run: { font: "Aptos", size: 20, color: "14202B" }, paragraph: { spacing: { after: 120 } } } } },
     sections: [{
       properties: { page: { margin: { top: 1000, right: 1000, bottom: 1000, left: 1000 } } },
-      headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: "CLEARDATA  |  WEBSITE EVIDENCE REPORT", bold: true, color: "0B6D65", size: 16 })] })] }) },
+      headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: "QUICKDPDP  |  WEBSITE EVIDENCE REPORT", bold: true, color: "0B6D65", size: 16 })] })] }) },
       footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun("Confidential user report  ·  Page "), new TextRun({ children: [PageNumber.CURRENT] })] })] }) },
       children,
     }],
@@ -355,7 +355,7 @@ export async function createSavedReport(scanId: string, format: ReportFormat) {
   const report = await getReportSnapshotForUser(user.id, scanId);
   const content = await render(format, report);
   const id = randomUUID();
-  const filename = `ClearData_DPDP_Report_${safeName(report.website)}_${new Date(report.generatedAt).toISOString().slice(0, 10)}.${extensions[format]}`;
+  const filename = `QuickDPDP_DPDP_Report_${safeName(report.website)}_${new Date(report.generatedAt).toISOString().slice(0, 10)}.${extensions[format]}`;
   await dbRun(`INSERT INTO scan_reports(id,user_id,scan_id,format,filename,mime_type,content,report_json,checklist_json,score,grade,status_counts,created_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, [id, user.id, scanId, format, filename, mimeTypes[format], content,
     JSON.stringify(report), JSON.stringify(report.actions), report.summary?.score ?? null, report.summary?.grade ?? null,
@@ -379,7 +379,7 @@ export async function getMyReportSnapshot(scanId: string) {
 export async function listMyReports() {
   const user = await requireUser();
   return dbAll<ReportListRow>(`SELECT id,scan_id,format,filename,score,grade,status_counts,created_at
-    FROM scan_reports WHERE user_id=? ORDER BY created_at DESC LIMIT 100`, [user.id]);
+    FROM scan_reports WHERE user_id=? ORDER BY created_at DESC`, [user.id]);
 }
 
 export async function getMyReportFile(reportId: string) {

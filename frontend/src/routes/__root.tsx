@@ -13,6 +13,7 @@ import { type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { getUserErrorMessage } from "@frontend/lib/errors";
 import { SiteFooter } from "@frontend/components/SiteFooter";
+import { CookieConsentBanner } from "@frontend/components/CookieConsentBanner";
 
 
 function NotFoundComponent() {
@@ -80,10 +81,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "ClearData | Website privacy assessment" },
+      { title: "QuickDPDP | Website privacy assessment" },
       { name: "description", content: "Assess public website privacy signals against India’s DPDP Act." },
       
-      { property: "og:title", content: "ClearData | Website privacy assessment" },
+      { property: "og:title", content: "QuickDPDP | Website privacy assessment" },
       { property: "og:description", content: "Assess public website privacy signals against India’s DPDP Act." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -94,7 +95,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/brand-mark.svg", type: "image/svg+xml" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
     ],
   }),
   shellComponent: RootShell,
@@ -125,6 +126,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <CookieConsentBanner />
     </QueryClientProvider>
   );
 }

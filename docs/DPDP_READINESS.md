@@ -1,6 +1,6 @@
 # DPDP readiness and production gate
 
-ClearData is a website assessment tool. Its scanner output is informational and is not a legal certification. The app's own obligations depend on the operating entity, actual infrastructure, purposes, and data subjects. This checklist is an implementation handoff, not legal advice.
+QuickDPDP is a website assessment tool. Its scanner output is informational and is not a legal certification. The app's own obligations depend on the operating entity, actual infrastructure, purposes, and data subjects. This checklist is an implementation handoff, not legal advice.
 
 ## Implemented in this preview
 
@@ -11,7 +11,8 @@ ClearData is a website assessment tool. Its scanner output is informational and 
 - Security event records cover account creation/login/logout, privacy-notice acknowledgement, provider-setting changes and scan starts; account-linked events are included in the user's JSON export and are detached on account deletion. Event rows expire after 365 days.
 - Scan reports, monthly usage timestamps and promo-redemption records are automatically purged after 365 days; users may delete scan reports earlier. The app purges records at startup and on a daily timer.
 - Scan history is account-linked in Supabase and can be cleared from the scanner. Account provider settings can be changed or saved API keys removed from Provider settings; account deletion cascades scan history and provider settings.
-- Detailed scan exports are available as PDF, Markdown, text, or Word at `/reports`. All finding statuses, evidence, scan coverage, unknowns, suggested fixes and remediation progress are included. Checklist progress, generated file bytes and export history are in owner-checked Supabase tables, with cascading deletion and the scan-history retention period. See [REPORTS_AND_EXPORTS.md](REPORTS_AND_EXPORTS.md).
+- Detailed scan exports are generated at `/reports`; the separate `/saved-reports` page browses the full saved export history and lets users download files again. PDF, Markdown, text, and Word include all finding statuses, evidence, scan coverage, unknowns, suggested fixes and remediation progress. Checklist progress, generated file bytes and export history are stored in owner-checked Supabase tables, with cascading deletion and the scan-history retention period. See [REPORTS_AND_EXPORTS.md](REPORTS_AND_EXPORTS.md).
+- A cookie notice offers accept, reject optional, and settings. Optional choices and a hash of a random browser lookup token are stored in Supabase for up to 365 days; only the token is in an HttpOnly cookie. No analytics/advertising scripts are installed. Essential auth/OAuth cookies remain required and are disclosed in `/cookies`.
 - Separate server-loaded URLs exist for scanner, history, provider settings, account, pricing, privacy notice and terms. Account/provider loaders return persisted state before the page renders. History merges a just-finished worker snapshot while its final database write is completing.
 - Discovery supplements external crawler maps with same-site links parsed from the validated homepage; zero-map results no longer automatically mean the site has no other pages.
 - Legal checklists are generated from fixed checks and visible evidence, not an AI model. The scanner no longer estimates statutory penalty exposure or infers child audience/SDF status from an LLM. It labels scores as public-evidence scores and flags incomplete coverage.

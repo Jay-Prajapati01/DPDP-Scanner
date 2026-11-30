@@ -5,8 +5,8 @@ import { Button } from "@frontend/components/ui/button";
 export const Route = createFileRoute("/pricing")({
   head: () => ({
     meta: [
-      { title: "Pricing | ClearData" },
-      { name: "description", content: "Preview proposed ClearData website privacy scan plans." },
+      { title: "Pricing | QuickDPDP" },
+      { name: "description", content: "Preview proposed QuickDPDP website privacy scan plans." },
     ],
   }),
   component: PricingPage,
@@ -41,7 +41,7 @@ function PricingPage() {
     <main className="bg-background text-foreground">
       <header className="border-b border-border bg-card/80">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-5"><Link to="/" className="flex items-center gap-2 font-display text-lg font-bold"><img src="/brand-mark.svg" alt="" className="size-8" />Clear<span className="-ml-2 text-primary">Data</span></Link><Link to="/account" className="text-sm text-primary hover:underline">Account</Link><Link to="/privacy" className="text-sm text-primary hover:underline">Privacy notice</Link></div>
+          <div className="flex items-center gap-5"><Link to="/" className="flex items-center gap-2 font-display text-lg font-bold"><img src="/brand-mark.svg" alt="" className="size-8" />Quick<span className="text-primary">DPDP</span></Link><Link to="/account" className="text-sm text-primary hover:underline">Account</Link><Link to="/privacy" className="text-sm text-primary hover:underline">Privacy notice</Link></div>
           <Link to="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Back to scanner</Link>
         </div>
       </header>
@@ -85,7 +85,7 @@ function PricingPage() {
         </div>
 
         <section className="mx-auto mt-12 max-w-5xl rounded-2xl border border-border bg-secondary/40 p-6 sm:p-8">
-          <div className="flex gap-3"><ShieldCheck className="mt-1 size-5 shrink-0 text-primary" /><div><h2 className="font-semibold">What your scan plan includes</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">ClearData reviews publicly visible website pages and reports signals that may need attention. A scan is an automated assessment, not a legal opinion or a certification of compliance. Provider usage may require your own Firecrawl and AI provider accounts.</p></div></div>
+          <div className="flex gap-3"><ShieldCheck className="mt-1 size-5 shrink-0 text-primary" /><div><h2 className="font-semibold">What your scan plan includes</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">QuickDPDP reviews publicly visible website pages and reports signals that may need attention. A scan is an automated assessment, not a legal opinion or a certification of compliance. Provider usage may require your own Firecrawl and AI provider accounts.</p></div></div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5"><p className="text-sm text-muted-foreground"><Sparkles className="mr-1 inline size-4 text-primary" />Prices are proposed; paid checkout is not active. Promo codes grant temporary scan limits.</p><Link to="/account" className="text-sm font-medium text-primary hover:underline">Sign in or create account <ArrowRight className="ml-1 inline size-4" /></Link></div>
         </section>
       </section>

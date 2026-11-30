@@ -17,6 +17,7 @@ import { Route as HistoryRouteImport } from './routes/history'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as SavedReportsRouteImport } from './routes/saved-reports'
 import { Route as ScannerRouteImport } from './routes/scanner'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -62,6 +63,11 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavedReportsRoute = SavedReportsRouteImport.update({
+  id: '/saved-reports',
+  path: '/saved-reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScannerRoute = ScannerRouteImport.update({
   id: '/scanner',
   path: '/scanner',
@@ -92,6 +98,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
+  '/saved-reports': typeof SavedReportsRoute
   '/scanner': typeof ScannerRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
@@ -106,6 +113,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
+  '/saved-reports': typeof SavedReportsRoute
   '/scanner': typeof ScannerRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
@@ -121,6 +129,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reports': typeof ReportsRoute
+  '/saved-reports': typeof SavedReportsRoute
   '/scanner': typeof ScannerRoute
   '/settings': typeof SettingsRoute
   '/terms': typeof TermsRoute
@@ -137,6 +146,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/reports'
+    | '/saved-reports'
     | '/scanner'
     | '/settings'
     | '/terms'
@@ -151,6 +161,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/reports'
+    | '/saved-reports'
     | '/scanner'
     | '/settings'
     | '/terms'
@@ -165,6 +176,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/reports'
+    | '/saved-reports'
     | '/scanner'
     | '/settings'
     | '/terms'
@@ -180,6 +192,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   ReportsRoute: typeof ReportsRoute
+  SavedReportsRoute: typeof SavedReportsRoute
   ScannerRoute: typeof ScannerRoute
   SettingsRoute: typeof SettingsRoute
   TermsRoute: typeof TermsRoute
@@ -244,6 +257,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saved-reports': {
+      id: '/saved-reports'
+      path: '/saved-reports'
+      fullPath: '/saved-reports'
+      preLoaderRoute: typeof SavedReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/scanner': {
       id: '/scanner'
       path: '/scanner'
@@ -284,6 +304,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   ReportsRoute: ReportsRoute,
+  SavedReportsRoute: SavedReportsRoute,
   ScannerRoute: ScannerRoute,
   SettingsRoute: SettingsRoute,
   TermsRoute: TermsRoute,

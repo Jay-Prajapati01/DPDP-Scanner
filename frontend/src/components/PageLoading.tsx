@@ -6,7 +6,7 @@ export function PageLoading() {
       <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-8 text-center shadow-elegant">
         <div className="mx-auto flex w-fit items-center gap-2 font-display text-xl font-bold">
           <img src="/brand-mark.svg" alt="" className="size-9" />
-          <span>Clear<span className="text-primary">Data</span></span>
+          <span>Quick<span className="text-primary">DPDP</span></span>
         </div>
         <LoaderCircle aria-hidden="true" className="mx-auto mt-8 size-8 animate-spin text-primary" />
         <h1 className="mt-4 font-display text-lg font-semibold">Getting your page ready</h1>

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/settings")({
     if (!result.ok) return { user, settings: null, error: result.error };
     return { user, settings: { ...defaultProviders, ...result.data, scraperKey: "", aiKey: "" }, error: "" };
   },
-  head: () => ({ meta: [{ title: "Provider settings | ClearData" }, { name: "description", content: "Manage the providers used to scan public pages." }] }),
+  head: () => ({ meta: [{ title: "Provider settings | QuickDPDP" }, { name: "description", content: "Manage the providers used to scan public pages." }] }),
   component: SettingsPage,
 });
 
@@ -49,8 +49,8 @@ function SettingsPage() {
   };
 
   return <main className="bg-background text-foreground">
-    <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4"><Link to="/" className="flex items-center gap-2 font-display font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>ClearData</Link><nav aria-label="Main navigation" className="flex gap-4 text-sm"><Link to="/scanner">Scanner</Link><Link to="/history">History</Link><Link to="/account" className="text-primary">{initial.user ? "Profile" : "Account"}</Link><Link to="/privacy">Privacy</Link></nav></div></header>
-    <section className="mx-auto max-w-3xl px-5 py-10"><p className="font-mono text-xs uppercase tracking-widest text-primary">Workspace</p><h1 className="mt-2 font-display text-3xl font-bold">Provider settings</h1><p className="mt-2 text-sm text-muted-foreground">Choose how ClearData fetches public pages and whether it sends page text for AI analysis.</p>
+    <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4"><Link to="/" className="flex items-center gap-2 font-display font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>QuickDPDP</Link><nav aria-label="Main navigation" className="flex gap-4 text-sm"><Link to="/scanner">Scanner</Link><Link to="/history">History</Link><Link to="/account" className="text-primary">{initial.user ? "Profile" : "Account"}</Link><Link to="/privacy">Privacy</Link></nav></div></header>
+    <section className="mx-auto max-w-3xl px-5 py-10"><p className="font-mono text-xs uppercase tracking-widest text-primary">Workspace</p><h1 className="mt-2 font-display text-3xl font-bold">Provider settings</h1><p className="mt-2 text-sm text-muted-foreground">Choose how QuickDPDP fetches public pages and whether it sends page text for AI analysis.</p>
       {error && <p role="alert" className="mt-5 rounded-lg border border-fail/40 bg-fail/10 p-3 text-sm text-fail">{error}</p>}
       {!initial.user ? <div className="mt-6 rounded-xl border border-border bg-card p-5 text-sm">Sign in to store provider choices securely in your account. <Link to="/account" className="text-primary underline">Go to account</Link>.</div> : <section className="mt-6 space-y-5 rounded-2xl border border-border bg-card p-6 shadow-sm">
         <p className="text-sm text-muted-foreground">Saved provider choices load from your account before this page renders. Keys are encrypted at rest. Blank key fields keep existing keys; enter a new key to replace them.</p>

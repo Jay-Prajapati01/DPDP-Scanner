@@ -17,7 +17,7 @@ async function wrap<T>(fn: () => Promise<T>): Promise<Result<T>> {
     if (e instanceof AuthError) return { ok: false, error: e.message };
     if (e instanceof UserFacingError) return { ok: false, error: e.message };
     console.error(e);
-    return { ok: false, retryable: true, error: explainBackendError(e, "ClearData could not complete the scan request. Please try again shortly.") };
+    return { ok: false, retryable: true, error: explainBackendError(e, "QuickDPDP could not complete the scan request. Please try again shortly.") };
   }
 }
 
@@ -263,7 +263,7 @@ export function startScanRecovery() {
   recoveryRunning = true;
   const recover = async () => {
     try { await recoverScans(); }
-    catch { console.error("[ClearData] Could not check for interrupted scans. Retrying shortly."); }
+    catch { console.error("[QuickDPDP] Could not check for interrupted scans. Retrying shortly."); }
     setTimeout(() => void recover(), 5000).unref?.();
   };
   void recover();

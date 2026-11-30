@@ -10,7 +10,7 @@ export function describeServerFailure(error: unknown): string {
       return "Some submitted information was invalid or incomplete. Review the fields and try again.";
     }
   }
-  return "The server encountered an unexpected error while loading this page. Try again; if it keeps happening, contact the ClearData administrator.";
+  return "The server encountered an unexpected error while loading this page. Try again; if it keeps happening, contact the QuickDPDP administrator.";
 }
 
 function escapeHtml(value: string): string {
@@ -18,7 +18,7 @@ function escapeHtml(value: string): string {
 }
 
 export function renderErrorPage(message?: string): string {
-  const userMessage = escapeHtml(message ?? "The server encountered an unexpected error while loading this page. Try again; if it keeps happening, contact the ClearData administrator.");
+  const userMessage = escapeHtml(message ?? "The server encountered an unexpected error while loading this page. Try again; if it keeps happening, contact the QuickDPDP administrator.");
   return `<!doctype html>
 <html lang="en">
   <head>

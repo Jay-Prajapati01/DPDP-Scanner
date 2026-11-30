@@ -7,7 +7,7 @@ const backendRoot = resolve(import.meta.dirname, "..");
 try { process.loadEnvFile(resolve(backendRoot, ".env")); } catch { /* production injects secrets through its environment */ }
 
 type Row = Record<string, unknown>;
-type DbValue = string | number | bigint | null | Uint8Array;
+type DbValue = string | number | bigint | boolean | null | Uint8Array;
 type Queryable = { query: (query: string, values?: DbValue[]) => Promise<{ rows: Row[]; rowCount: number | null }> };
 export type Transaction = {
   get: <T extends Row = Row>(query: string, values?: DbValue[]) => Promise<T | undefined>;
@@ -22,7 +22,7 @@ if (!/^postgres(?:ql)?:\/\//i.test(connectionString)) throw new Error("DATABASE_
 // PostgreSQL BIGINT values in this app are Unix milliseconds and safely fit JS numbers.
 types.setTypeParser(20, Number);
 const pool = new Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000, ssl: { ca: readFileSync(resolve(backendRoot, "certs/supabase-root.crt"), "utf8"), rejectUnauthorized: true } });
-pool.on("error", () => console.error("[ClearData] Supabase database connection error"));
+pool.on("error", () => console.error("[QuickDPDP] Supabase database connection error"));
 
 function toPostgres(query: string) {
   let index = 0;
@@ -68,11 +68,12 @@ async function cleanExpiredRecords(now = Date.now()) {
   await pool.query("DELETE FROM scan_usage WHERE created_at < $1", [yearAgo]);
   await pool.query("DELETE FROM promo_redemptions WHERE redeemed_at < $1", [yearAgo]);
   await pool.query("DELETE FROM security_audit_events WHERE event_at < $1", [yearAgo]);
+  await pool.query("DELETE FROM cookie_consents WHERE expires_at <= $1", [now]);
 }
 
 const retentionSweep = setInterval(() => {
   void databaseReady().then(() => cleanExpiredRecords()).catch(() => {
-    console.error("[ClearData] Scheduled retention cleanup failed.");
+    console.error("[QuickDPDP] Scheduled retention cleanup failed.");
   });
 }, 24 * 60 * 60 * 1000);
 retentionSweep.unref?.();

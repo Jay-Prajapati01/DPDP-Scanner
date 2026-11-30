@@ -1,4 +1,4 @@
-# ClearData backend
+# QuickDPDP backend
 
 The backend package holds scanner/provider logic, account authentication, promo-code entitlements, and database access. TanStack Start imports server functions from `lib/` and uses `server.ts` and `start.ts` for runtime integration.
 

@@ -1,8 +1,10 @@
 {
-  "name": "cleardata-project",
+  "name": "quickdpdp-project",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",

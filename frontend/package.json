@@ -1,5 +1,5 @@
 {
-  "name": "cleardata-frontend",
+  "name": "quickdpdp-frontend",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -17,7 +17,9 @@
     "rolldown": "1.2.1",
     "shell-quote": ">=1.11.0"
   },
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",

@@ -1,6 +1,6 @@
-# ClearData personal-data incident runbook
+# QuickDPDP personal-data incident runbook
 
-**Owner:** the ClearData operator. **Applies to:** the local preview and its Supabase, Cloudflare Tunnel, scraper and AI-provider accounts. This is a response procedure, not evidence that monitoring or notifications are already configured.
+**Owner:** the QuickDPDP operator. **Applies to:** the local preview and its Supabase, Cloudflare Tunnel, scraper and AI-provider accounts. This is a response procedure, not evidence that monitoring or notifications are already configured.
 
 ## On detection
 

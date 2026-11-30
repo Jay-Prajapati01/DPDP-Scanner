@@ -54,7 +54,7 @@ function isErrorLike(value: unknown): value is Error {
 const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
   for (const arg of args) if (isErrorLike(arg)) record(arg);
-  originalConsoleError("[ClearData] Request failed");
+  originalConsoleError("[QuickDPDP] Request failed");
 };
 
 if (typeof globalThis.addEventListener === "function") {

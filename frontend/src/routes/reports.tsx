@@ -1,11 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { Download, FileText, Loader2, ShieldAlert } from "lucide-react";
+import { Download, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@frontend/components/ui/button";
 import { currentUserFn } from "@backend/lib/auth.functions";
 import { scanHistoryFn } from "@backend/lib/scan.functions";
-import { downloadScanReportFn, generateScanReportFn, getScanReportDataFn, scanReportHistoryFn, updateScanChecklistFn } from "@backend/lib/report.functions";
+import { downloadScanReportFn, generateScanReportFn, getScanReportDataFn, updateScanChecklistFn } from "@backend/lib/report.functions";
 import type { ReportSnapshot, ReportFormat } from "@backend/lib/report.service.server";
 import type { CheckResult } from "@backend/lib/dpdp/types";
 import { z } from "zod";
@@ -15,26 +15,21 @@ export const Route = createFileRoute("/reports")({
   loaderDeps: ({ search }) => ({ scan: search.scan ?? "" }),
   loader: async ({ deps }) => {
     const user = await currentUserFn();
-    if (!user) return { user, scans: null, selectedId: "", report: null, reports: null };
+    if (!user) return { user, scans: null, selectedId: "", report: null };
     const scans = await scanHistoryFn();
     const available = scans.ok ? scans.data.filter((scan) => !scan.id.startsWith("legacy-")) : [];
     const selectedId = deps.scan || available[0]?.id || "";
-    const [report, reports] = selectedId
-      ? await Promise.all([getScanReportDataFn({ data: { scanId: selectedId } }), scanReportHistoryFn()])
-      : [null, await scanReportHistoryFn()];
-    return { user, scans, selectedId, report, reports };
+    const report = selectedId ? await getScanReportDataFn({ data: { scanId: selectedId } }) : null;
+    return { user, scans, selectedId, report };
   },
-  head: () => ({ meta: [{ title: "Detailed reports | ClearData" }, { name: "description", content: "Review scan findings, saved remediation checklists, and export history." }] }),
+  head: () => ({ meta: [{ title: "Detailed reports | QuickDPDP" }, { name: "description", content: "Review scan findings, saved remediation checklists, and export history." }] }),
   component: ReportsPage,
 });
-
-type ExportRecord = { id: string; scan_id: string; format: ReportFormat; filename: string; score: number | null; grade: string | null; status_counts: Record<string, number>; created_at: number };
 
 function ReportsPage() {
   const data = Route.useLoaderData();
   const { scan } = Route.useSearch();
   const [report, setReport] = useState<ReportSnapshot | null>(data.report?.ok ? data.report.data : null);
-  const [exports, setExports] = useState<ExportRecord[]>(data.reports?.ok ? data.reports.data : []);
   const [format, setFormat] = useState<ReportFormat>("pdf");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(data.report && !data.report.ok ? data.report.error : "");
@@ -43,7 +38,6 @@ function ReportsPage() {
   const updateChecklist = useServerFn(updateScanChecklistFn);
   const generate = useServerFn(generateScanReportFn);
   const download = useServerFn(downloadScanReportFn);
-  const history = useServerFn(scanReportHistoryFn);
 
   const selectScan = async (scanId: string) => {
     setBusy(true); setError(""); setNotice("");
@@ -82,8 +76,7 @@ function ReportsPage() {
       const result = await generate({ data: { scanId: report.scanId, format } });
       if (!result.ok) throw new Error(result.error);
       await getFile(result.data.id);
-      const updated = await history(); if (updated.ok) setExports(updated.data);
-      setNotice(`Saved ${result.data.filename} to Supabase and started the download.`);
+      setNotice(`Saved ${result.data.filename} to Supabase. You can find it in Saved reports.`);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "The report export failed."); }
     finally { setBusy(false); }
   };
@@ -92,7 +85,7 @@ function ReportsPage() {
   const counts = report?.summary?.counts;
 
   return <main className="min-h-screen bg-background text-foreground">
-    <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4"><Link to="/" className="flex items-center gap-2 font-display font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>ClearData</Link><nav aria-label="Main navigation" className="flex gap-4 text-sm"><Link to="/scanner">Scanner</Link><Link to="/history">History</Link><Link to="/account" className="text-primary">Profile</Link></nav></div></header>
+    <header className="border-b border-border bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4"><Link to="/" className="flex items-center gap-2 font-display font-bold"><img src="/brand-mark.svg" alt="" className="size-8"/>QuickDPDP</Link><nav aria-label="Main navigation" className="flex gap-4 text-sm"><Link to="/scanner">Scanner</Link><Link to="/history">History</Link><Link to="/saved-reports">Saved reports</Link><Link to="/account" className="text-primary">Profile</Link></nav></div></header>
     <div className="mx-auto max-w-6xl space-y-6 px-5 py-10">
       <div><p className="font-mono text-xs uppercase tracking-widest text-primary">Evidence and actions</p><h1 className="mt-2 font-display text-3xl font-bold">Detailed scan reports</h1><p className="mt-2 text-sm text-muted-foreground">Every criterion, evidence record, scan limitation, suggested fix, and saved implementation step.</p></div>
       {!data.user ? <section className="rounded-xl border border-border bg-card p-6">Sign in to access your saved reports. <Link to="/account" className="text-primary underline">Open account</Link>.</section>
@@ -107,7 +100,7 @@ function ReportsPage() {
             <p className="mt-3 text-xs text-muted-foreground">Generated files and saved checklist progress are stored in your Supabase database. A download is sent to your device only when you request it.</p>
           </section>
           {error && <p role="alert" className="rounded-lg border border-fail/40 bg-fail/10 p-3 text-sm text-fail">{error}</p>}
-          {notice && <p role="status" className="rounded-lg border border-pass/40 bg-pass/10 p-3 text-sm">{notice}</p>}
+          {notice && <p role="status" className="rounded-lg border border-pass/40 bg-pass/10 p-3 text-sm">{notice} <Link to="/saved-reports" className="font-medium text-primary underline">Open saved reports</Link>.</p>}
           {report && <>
             <section className="rounded-2xl border border-border bg-card p-6">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="break-all font-display text-xl font-semibold">{report.website}</h2><p className="mt-1 text-xs text-muted-foreground">Scan {report.scanId} · {report.phase} · {new Date(report.generatedAt).toLocaleString()}</p></div><Link to="/scanner" search={{ report: report.scanId }} className="text-sm text-primary underline">Open full scan</Link></div>
@@ -121,7 +114,7 @@ function ReportsPage() {
             })}
             <section className="rounded-2xl border border-border bg-card p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-display text-xl font-semibold">Implementation checklist</h2><p className="text-sm text-muted-foreground">Saved to Supabase as you update it. Re-export to include current completion marks.</p></div><span className="font-mono text-sm">{report.actions.filter((item) => item.completed).length}/{report.actions.length} complete</span></div>{report.actions.length ? <ul className="mt-4 space-y-3">{report.actions.map((item) => <li key={item.id} className="rounded-xl border border-border p-4"><label className="flex items-start gap-3"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={item.completed} onChange={(event) => void setAction(item.id, event.target.checked)}/><span><b>{item.priority.toUpperCase()} · {item.requirement}</b><span className="mt-1 block text-sm text-muted-foreground">{item.area} · {item.reference}</span><span className="mt-2 block text-sm"><b>Why:</b> {item.appliesBecause}</span><span className="mt-1 block text-sm"><b>Solution:</b> {item.solution}</span></span></label></li>)}</ul> : <p className="mt-4 text-sm text-muted-foreground">No failed or partial checks generated specific checklist actions. Review the unknowns manually.</p>}</section>
           </>}
-          <section className="rounded-2xl border border-border bg-card p-5"><h2 className="font-display text-xl font-semibold">Export history ({exports.length})</h2>{exports.length ? <ul className="mt-3 divide-y divide-border">{exports.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><div className="min-w-0"><p className="break-all font-medium">{item.filename}</p><p className="text-xs text-muted-foreground">{item.format.toUpperCase()} · {new Date(item.created_at).toLocaleString()} · scan {item.scan_id}{item.score == null ? "" : ` · ${item.score}/100`}</p></div><Button variant="outline" size="sm" onClick={() => { setBusy(true); void getFile(item.id).catch((cause) => setError(cause instanceof Error ? cause.message : "Download failed.")).finally(() => setBusy(false)); }} disabled={busy}><FileText className="size-4"/> Download</Button></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">Your generated reports will appear here and remain available in Supabase.</p>}</section>
+          <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5"><div><h2 className="font-display text-lg font-semibold">Need a report you saved earlier?</h2><p className="mt-1 text-sm text-muted-foreground">Open your separate report library to browse and download all saved exports.</p></div><Button asChild variant="outline"><Link to="/saved-reports">Open saved reports</Link></Button></section>
         </>}
     </div>
   </main>;

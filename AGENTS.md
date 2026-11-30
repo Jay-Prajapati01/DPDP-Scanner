@@ -1,4 +1,4 @@
-# ClearData development notes
+# QuickDPDP development notes
 
 - User interface source is in `frontend/`; server and compliance logic is in `backend/`.
 - Route entry points and framework bootstrapping remain in `src/`.

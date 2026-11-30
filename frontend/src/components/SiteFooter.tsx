@@ -1,9 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { operatorName, privacyEmail, supportEmail } from "@frontend/lib/site-contact";
+import { Settings2 } from "lucide-react";
 
 const sections = [
   { label: "Product", links: [
     ["/scanner", "Website scanner"], ["/history", "Scan history"],
+    ["/reports", "Create detailed report"], ["/saved-reports", "Saved reports"],
     ["/settings", "Provider settings"], ["/pricing", "Pricing"],
   ] },
   { label: "Legal and privacy", links: [
@@ -21,7 +23,7 @@ export function SiteFooter() {
           <div>
             <Link to="/" className="inline-flex items-center gap-2 font-display text-lg font-bold text-foreground">
               <img src="/brand-mark.svg" alt="" width="32" height="32" />
-              <span>Clear<span className="text-primary">Data</span></span>
+              <span>Quick<span className="text-primary">DPDP</span></span>
             </Link>
             <p className="mt-3 max-w-xs leading-relaxed">Scan public websites for privacy evidence, review findings, and reopen saved reports.</p>
           </div>
@@ -37,6 +39,7 @@ export function SiteFooter() {
             <h2 className="font-semibold text-foreground">Contact and account</h2>
             <ul className="mt-3 space-y-2">
               <li><Link to="/account" className={linkStyle}>Manage your account</Link></li>
+              <li><button type="button" className={`${linkStyle} inline-flex items-center gap-1`} onClick={() => window.dispatchEvent(new Event("quickdpdp:open-cookie-settings"))}><Settings2 className="size-3.5"/>Cookie settings</button></li>
               {operatorName && <li>Operated by {operatorName}</li>}
               {supportEmail && supportEmail !== privacyEmail && (
                 <li>Support <a className={`block break-all ${linkStyle}`} href={`mailto:${supportEmail}`}>{supportEmail}</a></li>
@@ -47,7 +50,7 @@ export function SiteFooter() {
             </ul>
           </div>
         </div>
-        <p className="mt-8 border-t border-border pt-4 text-xs">ClearData provides automated website evidence for review. Scan results do not certify legal compliance.</p>
+        <p className="mt-8 border-t border-border pt-4 text-xs">QuickDPDP provides automated website evidence for review. Scan results do not certify legal compliance.</p>
       </div>
     </footer>
   );
